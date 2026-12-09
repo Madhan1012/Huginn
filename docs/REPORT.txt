@@ -66,3 +66,40 @@ Changes:
   both WorkspacePaths modes, repo discovery.
 
 Verification: `uv run pytest` (13 passed), `uv run ruff check` clean.
+
+================================================================================
+Commit: core: hardware profiler and predicates
+--------------------------------------------------------------------------------
+Module: 1.3 Hardware Profiler & Predicate Engine (FR-2)
+
+Changes:
+- hardware/gpu.py: GpuInfo + parsers for nvidia-smi CSV (MiB->GiB) and
+  rocm-smi JSON (VRAM bytes->GiB), Apple Silicon sysctl brand probe;
+  injectable command runner, 0.5s timeouts, silent degradation to no-GPU
+  on missing/failing/timing-out tools (Risk 4); discrete-GPU rule helper
+  (vendor nvidia/amd AND vram_gb >= 4.0).
+- hardware/probe.py: HardwareProfile (hostname, os, arch, RAM via lazy
+  psutil import with sysconf fallback, GPU fields, headless/SSH flags);
+  Linux headless = no DISPLAY/WAYLAND_DISPLAY and not WSL; SSH via
+  SSH_CONNECTION/SSH_TTY.
+- hardware/matcher.py: hostname matching against [devices.*] (exact,
+  case-insensitive, .local-stripped, prefix), HUGINN_DEVICE/--device
+  override support, default capability derivation, hostname slugify.
+- core/predicates.py: predicate evaluator - @any/@gpu/@no-gpu/@linux/
+  @macos/@windows/@headless/@gui, @ram>=Ng/@ram<=Ng/@vram>=Ng/@vram<=Ng
+  (g/gb case-insensitive), @<alias> via matched alias or matched device
+  capabilities, comma/space compound AND, malformed-resource errors.
+  @gpu enforces the §5.1 disambiguation: discrete GPU with >=4GiB VRAM,
+  or an explicit "@gpu" capability on the matched device; integrated /
+  low-VRAM GPUs evaluate as @no-gpu. @vram>=Ng also honors an explicit
+  capability token.
+- Note: SQLite device_cache persistence for probe results lands with the
+  storage schema in module 1.4 (storage: sqlite index and file scanner).
+- tests/unit/test_hardware.py, tests/unit/test_predicates.py: mocked
+  nvidia-smi/rocm-smi/sysctl runners, predicate matrix incl. low-VRAM
+  integrated GPU, Apple-Silicon capability override, compound rules,
+  matcher exact/prefix/.local/override.
+
+Verification: `uv run pytest` (27 passed), `uv run ruff check` clean;
+live probe on this host: Madhan-Zenbook, linux x86_64, 15GB RAM, gui,
+no discrete GPU detected.
