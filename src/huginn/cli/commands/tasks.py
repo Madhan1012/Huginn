@@ -14,6 +14,7 @@ from huginn.cli.commands.common import (
     resolve_paths,
     state_from_ctx,
 )
+from huginn.core.manifest import ManifestValidationError
 from huginn.core.predicates import runnable_here
 
 TagOption = typer.Option([], "--tag", help="Tag (repeatable).")
@@ -36,7 +37,11 @@ def add_command(
     state = state_from_ctx(ctx)
     paths = resolve_paths(state)
     manifest = load_manifest(paths)
-    task = manifest.add_task(title, device=device or "@any", tags=list(tag), file=file)
+    try:
+        task = manifest.add_task(title, device=device or "@any", tags=list(tag), file=file)
+    except ManifestValidationError as exc:
+        fail(str(exc))
+        raise
     profile, alias = current_profile(paths, state, manifest.to_data())
     persist(paths, manifest, state, profile=profile, matched_alias=alias)
     emit(state, _task_dict(task), f"added {task.id}: {task.title}")

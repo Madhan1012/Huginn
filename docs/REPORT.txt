@@ -320,3 +320,25 @@ Changes:
 
 Verification: `conda run -n hug python -m mypy src tests` - Success,
 no issues in 40 source files; pytest (51 passed), ruff clean.
+
+================================================================================
+Commit: fix: clean CLI errors for invalid inputs and conflicted init
+--------------------------------------------------------------------------------
+Issue: minor CLI error handling - init.py Manifest.load and tasks.py
+manifest.add_task did not catch ManifestConflictError /
+ManifestValidationError via fail(), so `huginn add --file ../x` and
+re-running `huginn init` on a conflicted .tasks printed a Python
+traceback instead of a clean error.
+
+Changes:
+- cli/commands/init.py: existing-manifest load wrapped in
+  try/except (ManifestConflictError, ManifestValidationError) -> fail().
+- cli/commands/tasks.py: add_task wrapped in try/except
+  ManifestValidationError -> fail() (covers escaping --file paths via
+  normalize_note_path, empty titles, invalid status values).
+- tests/integration/test_cli_lifecycle.py: regression test asserts both
+  paths exit 1 with `error: ...`, no Traceback, and a SystemExit (not an
+  uncaught exception) via CliRunner.
+
+Verification: `conda run -n hug python -m pytest -q` (52 passed),
+ruff clean, `mypy src tests` clean (40 files).

@@ -179,6 +179,30 @@ def test_status_reflects_external_edit(repo):
     assert "edited title" in result.output
 
 
+def test_invalid_file_and_conflicted_init_are_clean_errors(repo):
+    # Regression: invalid --file paths and init on a conflicted manifest
+    # must fail with `error: ...` (exit 1), not a Python traceback.
+    assert huginn(repo, "init", "--no-ui").exit_code == 0
+
+    result = huginn(repo, "add", "bad path task", "--file", "../escape.py")
+    assert result.exit_code == 1
+    assert "error:" in result.output and "escape the repo" in result.output
+    assert "Traceback" not in result.output
+    assert isinstance(result.exception, SystemExit)
+
+    manifest_path = repo / ".tasks"
+    manifest_path.write_text(
+        manifest_path.read_text(encoding="utf-8")
+        + "\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> main\n",
+        encoding="utf-8",
+    )
+    result = huginn(repo, "init", "--no-ui")
+    assert result.exit_code == 1
+    assert "error:" in result.output and "conflict" in result.output.lower()
+    assert "Traceback" not in result.output
+    assert isinstance(result.exception, SystemExit)
+
+
 def test_unknown_task_and_uninitialized_errors(repo):
     result = huginn(repo, "status")
     assert result.exit_code == 1 and "huginn init" in result.output

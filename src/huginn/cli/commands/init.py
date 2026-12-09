@@ -6,8 +6,9 @@ from pathlib import Path
 
 import typer
 
-from huginn.cli.commands.common import CliState, resolve_paths, state_from_ctx
-from huginn.core.manifest import Manifest
+from huginn.cli.commands.common import CliState, fail, resolve_paths, state_from_ctx
+from huginn.core.conflicts import ManifestConflictError
+from huginn.core.manifest import Manifest, ManifestValidationError
 from huginn.hardware.matcher import default_capabilities, match_device, slugify_hostname
 from huginn.hardware.probe import probe_hardware
 from huginn.storage import db as storage_db
@@ -57,7 +58,11 @@ def init_command(
     stack = detect_stack(paths.repo_root)
 
     if paths.manifest_path.is_file():
-        manifest = Manifest.load(paths.manifest_path)
+        try:
+            manifest = Manifest.load(paths.manifest_path)
+        except (ManifestConflictError, ManifestValidationError) as exc:
+            fail(str(exc))
+            raise
         data = manifest.to_data()
         alias = state.device or match_device(profile, data.devices) \
             or slugify_hostname(profile.hostname)
