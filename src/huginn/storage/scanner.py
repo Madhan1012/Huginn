@@ -217,6 +217,10 @@ def refresh_tasks_only(paths, manifest_data, *, profile=None, matched_alias=None
                 counts[task.file] = counts.get(task.file, 0) + 1
         touched = set(manifest_data.file_notes) | set(counts)
         with conn:
+            # Reset every badge first: a cleared note / moved task makes its
+            # path disappear from `touched`, and updating only touched paths
+            # would leave has_note/task_count stale until the next full scan.
+            conn.execute("UPDATE files SET has_note = 0, task_count = 0")
             conn.executemany(
                 "UPDATE files SET has_note = ?, task_count = ? WHERE path = ?",
                 [

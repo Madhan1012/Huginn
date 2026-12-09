@@ -54,6 +54,41 @@ def test_tasks_index_rebuild(tmp_path):
         conn.close()
 
 
+def test_refresh_tasks_only_resets_stale_badges(tmp_path):
+    # Regression: paths disappearing from file_notes/task-counts (note
+    # cleared, task moved) must have their badges reset, not left stale.
+    from huginn.core.config import WorkspacePaths
+    from huginn.core.manifest import Manifest
+    from huginn.storage.scanner import refresh_tasks_only
+
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    paths = WorkspacePaths.for_root(tmp_path, "working_tree")
+    paths.ensure_dirs()
+    conn = db.connect(paths.db_path)
+    try:
+        db.init_schema(conn)
+        conn.execute(
+            "INSERT INTO files(path, size, mtime_ns, is_dir, has_note, task_count) "
+            "VALUES('src/a.py', 1, 1, 0, 1, 3)"
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    manifest = Manifest.create(paths.manifest_path, "demo")  # no notes, no tasks
+    refresh_tasks_only(paths, manifest.to_data())
+
+    conn = db.connect(paths.db_path)
+    try:
+        row = conn.execute(
+            "SELECT has_note, task_count FROM files WHERE path = 'src/a.py'"
+        ).fetchone()
+        assert (row[0], row[1]) == (0, 0)
+    finally:
+        conn.close()
+
+
 def test_exclude_idempotent(tmp_path):
     (tmp_path / ".git" / "info").mkdir(parents=True)
     assert ensure_excluded(tmp_path) is True

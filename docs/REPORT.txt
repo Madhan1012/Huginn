@@ -260,3 +260,27 @@ Changes:
 Verification: `conda run -n hug python -m pytest -q` (48 passed),
 ruff clean; manual check: divider manifest loads, real conflict block
 still raises ManifestConflictError.
+
+================================================================================
+Commit: fix: reset stale file badges on tasks-only refresh
+--------------------------------------------------------------------------------
+Issue: stale files.has_note / files.task_count in SQLite after clearing a
+note or moving a task (src/huginn/storage/scanner.py,
+refresh_tasks_only). It only UPDATEed paths currently in
+file_notes | task-counts; a cleared note (path with no linked tasks)
+disappears from that set, leaving has_note = 1 until the next full scan.
+
+Changes:
+- refresh_tasks_only(): reset has_note/task_count to 0 for all files rows
+  first (single UPDATE, no filesystem walk), then apply badges for
+  currently noted/task-linked paths. Cleared notes and moved tasks now
+  lose their badges immediately on the tasks-only refresh path.
+- tests/unit/test_storage.py: unit regression - pre-seeded stale badges
+  (has_note=1, task_count=3) reset to (0, 0) by a notes/tasks-free
+  refresh_tasks_only().
+- tests/integration/test_cli_lifecycle.py: CLI regression -
+  `huginn note src/main.py <text>` sets has_note=1 in index.db and
+  `huginn note --clear` resets it to 0.
+
+Verification: `conda run -n hug python -m pytest -q` (50 passed),
+ruff clean.

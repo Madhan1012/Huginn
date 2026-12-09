@@ -110,6 +110,28 @@ def test_doctor_reports_conflict_markers(repo):
     assert "line" in result.output
 
 
+def test_clear_note_updates_index_badges(repo):
+    # Regression: clearing a note must reset files.has_note in SQLite
+    # immediately, not only after the next full scan.
+    import sqlite3
+
+    assert huginn(repo, "init", "--no-ui").exit_code == 0
+    assert huginn(repo, "note", "src/main.py", "hello").exit_code == 0
+
+    def badge() -> int:
+        conn = sqlite3.connect(str(repo / "__tasks__" / "index.db"))
+        try:
+            return conn.execute(
+                "SELECT has_note FROM files WHERE path = 'src/main.py'"
+            ).fetchone()[0]
+        finally:
+            conn.close()
+
+    assert badge() == 1
+    assert huginn(repo, "note", "src/main.py", "--clear").exit_code == 0
+    assert badge() == 0
+
+
 def test_doctor_fix_repairs_exclude(repo):
     assert huginn(repo, "init", "--no-ui").exit_code == 0
     exclude = repo / ".git" / "info" / "exclude"
