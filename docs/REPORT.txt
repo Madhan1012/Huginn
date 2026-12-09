@@ -342,3 +342,31 @@ Changes:
 
 Verification: `conda run -n hug python -m pytest -q` (52 passed),
 ruff clean, `mypy src tests` clean (40 files).
+
+================================================================================
+Commit: docs: record hug-env NFR-1 latency re-measurement
+--------------------------------------------------------------------------------
+Issue 5 (known NFR-1 latency gap) - no code change in this commit;
+re-measured after the switch to the conda `hug` environment
+(Python 3.12.16), subprocess timing of the installed huginn binary,
+warm cache, n=15:
+
+- `huginn status --brief`: median 148ms (min 145, max 156)
+- `huginn status`:         median 149ms (min 146, max 152)
+- bare hug python:         median 9ms
+- `import typer`:          median 50ms
+- `import huginn.cli.app`: median 76ms
+- via `conda run -n hug huginn ...` an additional ~90ms of conda
+  activation overhead applies (~240ms observed this way), which is
+  conda-run wrapper cost, not huginn's.
+
+Conclusion unchanged from Milestone 1 notes above: the <50ms warm
+target is not met because Typer (and its lazy pydantic import on first
+parameter coercion, ~60-70ms) dominates startup; the interpreter plus
+our own imports fit in ~76ms. Lazy-import guards for FastAPI/Uvicorn/
+Textual/watchfiles/pathspec/psutil remain in place, status renders
+from the SQLite mirror without reparsing TOML, and no schema writes
+happen on hot paths. Closing the remaining gap would require dropping
+Typer from the hot path (contrary to PLAN's Typer-based CLI design),
+so this stays a documented known gap rather than a silent regression.
+Scanner throughput remains within target (38ms / 10k files, above).
