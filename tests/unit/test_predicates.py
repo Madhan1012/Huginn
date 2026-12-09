@@ -6,10 +6,28 @@ from huginn.hardware.matcher import default_capabilities, match_device
 from huginn.hardware.probe import HardwareProfile
 
 
-def profile(**kw) -> HardwareProfile:
-    base = dict(hostname="ws-01", os="linux", arch="x86_64", ram_gb=64.0)
-    base.update(kw)
-    return HardwareProfile(**base)
+def profile(
+    hostname: str = "ws-01",
+    os: str = "linux",
+    arch: str = "x86_64",
+    ram_gb: float = 64.0,
+    gpu_vendor: str | None = None,
+    gpu_model: str = "",
+    vram_gb: float = 0.0,
+    is_headless: bool = False,
+    is_ssh: bool = False,
+) -> HardwareProfile:
+    return HardwareProfile(
+        hostname=hostname,
+        os=os,
+        arch=arch,
+        ram_gb=ram_gb,
+        gpu_vendor=gpu_vendor,
+        gpu_model=gpu_model,
+        vram_gb=vram_gb,
+        is_headless=is_headless,
+        is_ssh=is_ssh,
+    )
 
 
 def test_builtin_predicates():

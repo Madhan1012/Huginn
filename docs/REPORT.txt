@@ -304,3 +304,19 @@ Changes:
 
 Verification: `conda run -n hug python -m pytest -q` (51 passed),
 ruff clean.
+
+================================================================================
+Commit: fix: resolve mypy errors in predicate tests
+--------------------------------------------------------------------------------
+Issue: `mypy src tests` failed with 4 arg-type errors at
+tests/unit/test_predicates.py:12 - the profile() helper built a
+dict[str, object] and unpacked it into HardwareProfile(**base), so mypy
+saw incompatible types for hostname/ram_gb/gpu_vendor/is_headless.
+
+Changes:
+- profile(): explicit typed parameters for every HardwareProfile field
+  (with the same defaults as before) constructing the dataclass
+  directly; no **dict unpacking. Test call sites unchanged.
+
+Verification: `conda run -n hug python -m mypy src tests` - Success,
+no issues in 40 source files; pytest (51 passed), ruff clean.
