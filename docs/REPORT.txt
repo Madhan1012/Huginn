@@ -1,0 +1,35 @@
+Huginn - Phase 1 Implementation Report
+09.12.2026
+Derived from: docs/PLAN.txt (Milestone 1 - Core Engine & CLI, workstreams 1.1-1.5)
+--------------------------------------------------------------------------------
+
+Scope of Phase 1: packaging, deterministic .tasks manifest engine +
+WorkspacePaths, hardware profiler + predicate evaluator, SQLite index cache +
+.gitignore-aware scanner, and core CLI commands
+(init/add/start/done/status/note/scratch/doctor). Web Studio (Milestone 2),
+handoff/resume/sync, Shadow Ref engine, git hooks and TUI (Milestone 3) are
+out of scope for this phase.
+
+Each section below is separated by commit, in commit order.
+
+================================================================================
+Commit: setup: scaffold project packaging
+--------------------------------------------------------------------------------
+Module: 1.1 Project & Packaging Setup
+
+Changes:
+- pyproject.toml: hatchling build backend, Python >=3.11, console script
+  `huginn = huginn.cli.app:main`; light runtime deps only
+  (typer, tomlkit, pathspec, psutil); fastapi/uvicorn/watchfiles/textual
+  declared as optional `server`/`tui` extras so core installs stay light;
+  dev group (pytest, ruff, mypy); ruff/mypy/pytest configuration.
+- src/huginn/__init__.py: version metadata only (zero heavy imports).
+- src/huginn/cli/app.py: Typer root app with --version; lazy-import
+  architecture - no FastAPI/Uvicorn/Textual/watchfiles imports at load.
+- tests/unit/test_packaging.py: asserts version metadata and that a cold
+  `import huginn.cli.app` loads none of the heavy subsystems (Risk 1 guard).
+- .gitignore: Python/venv/build artefacts and __tasks__/ ignored; docs/
+  stays ignored except docs/REPORT.txt (this file) which is now tracked.
+- uv.lock: generated dependency lockfile.
+
+Verification: pending in this commit (see final Phase 1 verification notes).

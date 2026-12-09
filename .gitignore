@@ -1,4 +1,15 @@
-docs/
-*.txt 
 __pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+__tasks__/
 
+/docs/*
+!/docs/REPORT.txt
+*.txt
+!docs/REPORT.txt
