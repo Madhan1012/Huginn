@@ -132,6 +132,27 @@ def test_clear_note_updates_index_badges(repo):
     assert badge() == 0
 
 
+def test_status_device_override_with_null_cached_alias(repo):
+    # Regression: --device must invalidate the fast path even when the
+    # cached matched_alias is NULL (stale runnable_here flags otherwise).
+    import sqlite3
+
+    assert huginn(repo, "init", "--no-ui").exit_code == 0
+    assert huginn(repo, "add", "phone-only task", "--device", "@phone").exit_code == 0
+    conn = sqlite3.connect(str(repo / "__tasks__" / "index.db"))
+    try:
+        conn.execute("UPDATE device_cache SET matched_alias = NULL")
+        conn.commit()
+    finally:
+        conn.close()
+
+    result = huginn(repo, "status")
+    assert result.exit_code == 0 and "phone-only task" not in result.output
+    result = huginn(repo, "--device", "phone", "status")
+    assert result.exit_code == 0, result.output
+    assert "phone-only task" in result.output
+
+
 def test_doctor_fix_repairs_exclude(repo):
     assert huginn(repo, "init", "--no-ui").exit_code == 0
     exclude = repo / ".git" / "info" / "exclude"

@@ -160,7 +160,9 @@ def load_fast_view(paths: WorkspacePaths, state: CliState) -> FastView | None:
         if loaded is None:
             return None
         profile, alias, _probed_at = loaded
-        if state.device and alias and state.device != alias:
+        if state.device and state.device != alias:
+            # Stored runnable_here flags were computed for the cached alias
+            # (possibly None); an explicit override must re-evaluate.
             return None
         rows = conn.execute(
             "SELECT id, title, status, device, file_path, tags_json, runnable_here "

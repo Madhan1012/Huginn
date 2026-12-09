@@ -284,3 +284,23 @@ Changes:
 
 Verification: `conda run -n hug python -m pytest -q` (50 passed),
 ruff clean.
+
+================================================================================
+Commit: fix: honor --device override on status fast path
+--------------------------------------------------------------------------------
+Issue: --device override bypassed on the status fast path when the cached
+alias is None (src/huginn/cli/commands/common.py, load_fast_view). The
+guard `if state.device and alias and state.device != alias` skipped
+invalidation when device_cache.matched_alias was NULL, returning stale
+runnable_here flags despite an explicit --device <alias>.
+
+Changes:
+- load_fast_view(): guard is now `if state.device and state.device != alias`
+  - any explicit override that differs from the cached alias (including
+  None) falls back to the full manifest parse + predicate evaluation.
+- tests/integration/test_cli_lifecycle.py: regression test - NULLs
+  device_cache.matched_alias, adds a @phone task, asserts plain `status`
+  hides it and `--device phone status` shows it.
+
+Verification: `conda run -n hug python -m pytest -q` (51 passed),
+ruff clean.
