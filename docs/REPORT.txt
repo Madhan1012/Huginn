@@ -32,4 +32,37 @@ Changes:
   stays ignored except docs/REPORT.txt (this file) which is now tracked.
 - uv.lock: generated dependency lockfile.
 
-Verification: pending in this commit (see final Phase 1 verification notes).
+Verification: `uv run pytest` (2 passed), `uv run ruff check` clean,
+`huginn --version` prints `huginn 0.1.0`.
+
+================================================================================
+Commit: core: manifest engine and workspace paths
+--------------------------------------------------------------------------------
+Module: 1.2 Deterministic Manifest Engine & WorkspacePaths (FR-1, NFR-2)
+
+Changes:
+- core/models.py: Project/Device/Task/Handoff/ManifestData dataclasses,
+  task-status and storage-mode validation, schema version constant.
+- core/config.py: WorkspacePaths frozen dataclass (repo_root, storage_mode)
+  resolving manifest_path/assets_dir/cache_dir/db_path uniformly for
+  working_tree (`.tasks`, `.tasks.assets/`) and shadow
+  (`__tasks__/shadow/.tasks`, `__tasks__/shadow/.tasks.assets/`) modes;
+  repo-root discovery walking up to `.git`; storage-mode auto-detection
+  from an existing shadow/working-tree manifest.
+- core/conflicts.py: pre-parse Git conflict-marker scanner returning
+  ConflictDiagnostic(line, marker, section) and ManifestConflictError
+  pointing at `huginn doctor` (Risk 2).
+- core/ids.py: monotonic max+1 task IDs (tsk-01, tsk-02, ..., tsk-100).
+- core/manifest.py: tomlkit round-trip Manifest - comment/formatting
+  preserving edits, canonical section order on creation
+  (project, devices, tasks, files, scratchpads, doc), lexicographically
+  sorted [files.*] insertion, POSIX note-path normalization/rejection of
+  escaping paths, schema validation (project name, unique IDs, titles,
+  status enum), atomic writes (same-dir tempfile + fsync + os.replace),
+  LF + trailing newline; add/update tasks, per-file notes, scratchpads,
+  doc, devices, handoff get/set.
+- tests/unit/test_manifest.py, tests/unit/test_config.py: round-trip comment
+  preservation, canonical ordering, conflict diagnostics, validation,
+  both WorkspacePaths modes, repo discovery.
+
+Verification: `uv run pytest` (13 passed), `uv run ruff check` clean.
