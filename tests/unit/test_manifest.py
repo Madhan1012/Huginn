@@ -102,6 +102,30 @@ def test_canonical_order_after_reload_adds(tmp_path):
     assert [t.title for t in Manifest.load(path).tasks] == ["one", "two"]
 
 
+def test_prose_dividers_are_not_conflict_markers(tmp_path):
+    # Regression: '====' dividers (7+ '=') inside [doc] content must not
+    # be treated as the '=======' separator of a merge conflict.
+    from huginn.core.conflicts import scan_text
+
+    body = (
+        '[project]\nname = "demo"\n\n[doc]\ncontent = """\nTitle\n'
+        "================\nbody\n=======\nafter-7-div-only-if-inside-conflict\n"
+        '"""\n\n[scratchpads]\nshared = "x"\n\n[[tasks]]\n'
+        'id = "tsk-01"\ntitle = "t"\nstatus = "todo"\ndevice = "@any"\n'
+    )
+    assert scan_text(body) == []
+    path = tmp_path / ".tasks"
+    path.write_text(body, encoding="utf-8")
+    assert Manifest.load(path).tasks[0].id == "tsk-01"
+
+
+def test_long_marker_like_lines_not_flagged():
+    from huginn.core.conflicts import scan_text
+
+    text = "<<<<<<<<\n========\n>>>>>>>> extra-long-close-but-8-chars>>>>>>>\n"
+    assert scan_text(text) == []
+
+
 def test_validation_rejects_bad_status(tmp_path):
     path = tmp_path / ".tasks"
     path.write_text(

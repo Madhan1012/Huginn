@@ -235,3 +235,28 @@ Verification (in conda env hug, no .venv recreated):
 `conda run -n hug python -m mypy src/huginn` (clean),
 `conda run -n hug huginn --version` -> huginn 0.1.0;
 `git status` shows requirements.txt as trackable (??) and .venv absent.
+
+================================================================================
+Commit: fix: ignore prose dividers in conflict detection
+--------------------------------------------------------------------------------
+Issue: false-positive conflict detection on '=' dividers in
+src/huginn/core/conflicts.py. A prose divider of 7+ '=' characters inside
+[doc].content or [scratchpads] (e.g. a hand-written multiline string with
+a ================ rule) made Manifest.load() raise ManifestConflictError.
+
+Changes:
+- _marker_kind(): classify markers by git's exact format - exactly 7
+  chars for <<<<<<< / >>>>>>> (followed by end-of-line or space+label),
+  and a bare '=======' line for the separator. Longer '=' runs and
+  8-char marker-like lines never classify.
+- scan_text(): a '=======' separator is only reported inside an open
+  conflict block (after an unmatched <<<<<<<), so standalone dividers in
+  prose - even exactly 7 '=' - are ignored. Real open/sep/close blocks
+  (including unterminated opens) are still diagnosed with line/section.
+- tests/unit/test_manifest.py: regression tests for dividers in [doc]
+  content, bare '=======' outside a conflict, and 8-char marker-like
+  lines; existing real-conflict test unchanged and passing.
+
+Verification: `conda run -n hug python -m pytest -q` (48 passed),
+ruff clean; manual check: divider manifest loads, real conflict block
+still raises ManifestConflictError.
