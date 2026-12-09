@@ -6,13 +6,16 @@ diffs (size, mtime_ns) against the SQLite files table in one transaction.
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import pathspec
+if TYPE_CHECKING:
+    import pathspec
 
 ALWAYS_SKIP = {".git", "__tasks__"}
 
@@ -31,6 +34,8 @@ def load_ignore_spec(root: Path) -> pathspec.PathSpec | None:
     if not gitignore.is_file():
         return None
     lines = gitignore.read_text(encoding="utf-8", errors="replace").splitlines()
+    import pathspec  # lazy: keeps CLI cold-start light (NFR-1)
+
     try:
         return pathspec.PathSpec.from_lines("gitignore", lines)
     except (ValueError, KeyError):  # older pathspec without gitignore factory
@@ -163,6 +168,66 @@ def refresh_index(paths, manifest_data, *, profile=None, matched_alias=None,
             db.set_meta(conn, "last_scan_ts", repr(time.time()))
             db.set_meta(conn, "manifest_mtime", repr(mtime))
             db.set_meta(conn, "manifest_hash", digest)
+            db.set_meta(conn, "project_name", manifest_data.project.name)
+            db.set_meta(conn, "handoff_json", _handoff_json(manifest_data))
         return stats
+    finally:
+        conn.close()
+
+
+def _handoff_json(manifest_data) -> str:
+    handoff = manifest_data.handoff
+    if handoff is None:
+        return ""
+    return json.dumps({
+        "source_device": handoff.source_device,
+        "target_device": handoff.target_device,
+        "branch": handoff.branch,
+        "summary": handoff.summary,
+    })
+
+
+def refresh_tasks_only(paths, manifest_data, *, profile=None, matched_alias=None,
+                       devices=None) -> None:
+    """Fast post-mutation refresh: tasks mirror + badges for touched files.
+
+    Skips the full working-tree scan (init/doctor --fix do that). Falls
+    back to refresh_index when no index DB exists yet.
+    """
+    from huginn.core.predicates import runnable_here
+    from huginn.storage import db
+
+    if not paths.db_path.is_file():
+        refresh_index(paths, manifest_data, profile=profile,
+                      matched_alias=matched_alias, devices=devices)
+        return
+    conn = db.connect(paths.db_path)
+    try:
+        db.init_schema(conn)
+        runnable: dict[str, bool] = {}
+        if profile is not None:
+            for task in manifest_data.tasks:
+                runnable[task.id] = runnable_here(
+                    task.device, profile, matched_alias=matched_alias, devices=devices
+                )
+        db.rebuild_tasks_index(conn, manifest_data.tasks, runnable)
+        counts: dict[str, int] = {}
+        for task in manifest_data.tasks:
+            if task.file:
+                counts[task.file] = counts.get(task.file, 0) + 1
+        touched = set(manifest_data.file_notes) | set(counts)
+        with conn:
+            conn.executemany(
+                "UPDATE files SET has_note = ?, task_count = ? WHERE path = ?",
+                [
+                    (1 if p in manifest_data.file_notes else 0, counts.get(p, 0), p)
+                    for p in touched
+                ],
+            )
+            mtime, digest = db.manifest_fingerprint(paths.manifest_path)
+            db.set_meta(conn, "manifest_mtime", repr(mtime))
+            db.set_meta(conn, "manifest_hash", digest)
+            db.set_meta(conn, "project_name", manifest_data.project.name)
+            db.set_meta(conn, "handoff_json", _handoff_json(manifest_data))
     finally:
         conn.close()

@@ -13,7 +13,7 @@ vram_gb >= 4.0, unless the matched device's capabilities explicitly list
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from huginn.hardware.probe import HardwareProfile
 
@@ -42,7 +42,7 @@ def tokenize(expression: str) -> list[str]:
 
 def has_gpu_capability(
     profile: HardwareProfile,
-    capabilities: Sequence[str] = (),
+    capabilities: Iterable[str] = (),
 ) -> bool:
     if profile.has_discrete_gpu:
         return True

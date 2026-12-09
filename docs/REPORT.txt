@@ -137,3 +137,74 @@ Changes:
 
 Verification: `uv run pytest` (35 passed), `uv run ruff check` clean;
 manual benchmark: incremental scan of 10,100 files in 38.4ms (<150ms).
+
+================================================================================
+Commit: cli: core commands
+--------------------------------------------------------------------------------
+Module: 1.5 Core CLI Commands (FR-1, FR-6) + acceptance verification
+
+Changes:
+- git/repo.py: lightweight git wrapper (current branch incl. unborn-branch
+  fallback via symbolic-ref, dirty files, is-git-repo) with short
+  timeouts; never raises.
+- cli/app.py: registers Phase 1 commands; global --repo/--device/--json
+  flags via root callback state. Heavy web/TUI deps remain unimported.
+- cli/commands/init.py: `huginn init [--shadow] [--no-ui] [--name]` -
+  hardware probe, stack detection (python/rust/node/go/java/cuda),
+  manifest creation or device upsert, .git/info/exclude registration,
+  SQLite index build + device_cache population. Shadow mode writes to
+  __tasks__/shadow/.tasks (paths only; plumbing engine is Milestone 3).
+- cli/commands/tasks.py: add (--device/--tag/--file), start, done, list
+  (--all); status transitions persist + refresh tasks_index runnable flags.
+- cli/commands/status.py: status [--all] [--brief] - branch, hardware
+  summary, handoff banner, device-filtered tasks; warm-cache fast path
+  renders from SQLite (fingerprint-checked) without reparsing TOML,
+  falling back to a full parse on any mismatch (external edits included).
+- cli/commands/notes.py: note <file> [<text>] [--clear];
+  scratch [<tab>] [--append <text>] [--edit via $EDITOR].
+- cli/commands/doctor.py: doctor [--fix] - conflict-marker lines/sections,
+  schema validation, storage-mode consistency, .git/info/exclude and
+  SQLite integrity checks; --fix repairs exclude + rebuilds index.
+  Exit code 1 when issues remain.
+- cli/commands/common.py: shared plumbing - manifest load/save with
+  conflict-aware errors, cached-profile reads (no schema DDL on hot
+  paths), tasks-only index refresh after mutations (full scan only on
+  init/doctor --fix), fast-view loader for status.
+- scanner/common follow-ups in this commit: lazy pathspec import
+  (cold-start), project/handoff meta in index for the status fast path.
+- core/manifest.py bugfix found by lifecycle tests: inserting the first
+  [[tasks]] AoT now uses tomlkit's container insertion at the canonical
+  position (empty AoT previously serialized as `tasks = []` and reparsed
+  into the preceding table, and plain body insertion corrupted same-
+  session lookups); regression tests added. predicates.py: Iterable
+  typing fix (mypy).
+- README.md: Phase 1 usage section.
+- tests/integration/test_cli_lifecycle.py: init->add->start->done->
+  status(--json/--brief)->note->scratch->doctor lifecycle in a temp git
+  repo, git-status cleanliness, comment preservation across add,
+  doctor conflict diagnostics, doctor --fix exclude repair, external-
+  edit cache invalidation, shadow-mode init paths.
+
+Verification: `uv run pytest` (45 passed), `uv run ruff check` clean,
+`uv run mypy src/huginn` clean (28 files).
+
+Milestone 1 acceptance criteria - measured on this host (Python 3.13 venv):
+- Incremental scan, 10,000 files: PASS (38.4ms < 150ms target).
+- __tasks__/ absent from `git status --porcelain`: PASS (integration test).
+- Comments/minimal diffs preserved across CLI edits: PASS (tests).
+- `huginn status` < 50ms warm: NOT MET on this host - measured median
+  137ms (n=15, subprocess, warm cache). Breakdown: bare interpreter
+  ~13ms, Typer import ~36ms, Typer 0.29 lazily importing pydantic on
+  first param coercion ~60-70ms, remainder git branch + SQLite reads.
+  An older Typer (0.15.4, within the plan's >=0.12 range) measured no
+  better (124ms median, eager imports), so the locked Typer was kept.
+  Mitigations landed regardless: no FastAPI/Uvicorn/Textual/watchfiles/
+  pathspec/psutil imports on the hot path, no schema writes per command,
+  warm-cache status without TOML reparse. Revisit if a non-Typer fast
+  path is ever in scope; the plan's Typer choice is retained as-is.
+
+================================================================================
+Phase 1 complete (Milestones 1.1-1.5). Not in Phase 1: Web Studio/server/
+SSE (Milestone 2); handoff/resume/sync, Shadow Ref plumbing, git hooks,
+TUI (Milestone 3). Shadow *paths* are resolved and `init --shadow`
+writes there, but no ref plumbing exists yet, per plan sequencing.

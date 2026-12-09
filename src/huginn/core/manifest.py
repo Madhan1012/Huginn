@@ -85,8 +85,9 @@ class Manifest:
             devices.add(device_alias, device)
             doc.add("devices", devices)
 
-        tasks = tomlkit.aot()
-        doc.add("tasks", tasks)
+        # NOTE: no empty [[tasks]] yet - an empty AoT serializes as
+        # `tasks = []`, which reparses absorbed into the preceding table.
+        # _tasks_aot() inserts the AoT at the canonical position on first add.
 
         # Pre-seed [files] so note subtables render in canonical order
         # (project, devices, tasks, files, scratchpads, doc) - §4.1.
@@ -142,14 +143,69 @@ class Manifest:
         tasks = self._doc.get("tasks")
         if tasks is None:
             return []
-        return list(tasks.body if hasattr(tasks, "body") else tasks)
+        return list(tasks)
+
+    def _insert_tasks_aot(self, aot) -> None:
+        """Insert the [[tasks]] AoT before [files]/[scratchpads]/[doc].
+
+        Uses tomlkit Container._insert_at when available so the container's
+        key->index map stays consistent (plain body.insert corrupts lookups
+        such as doc["files"] in the same session).
+        """
+        body = self._doc.body
+        for anchor in ("files", "scratchpads", "doc"):
+            for index, (key, _value) in enumerate(body):
+                if key is not None and getattr(key, "key", None) == anchor:
+                    insert_at = getattr(self._doc, "_insert_at", None)
+                    if insert_at is not None:
+                        insert_at(index, "tasks", aot)
+                    else:
+                        from tomlkit.items import SingleKey
+
+                        body.insert(index, (SingleKey("tasks"), aot))
+                    return
+        self._doc.add("tasks", aot)
 
     def _tasks_aot(self, create: bool = False):
-        if "tasks" not in self._doc:
+        from tomlkit.items import AoT, Array
+
+        tasks = self._doc.get("tasks")
+        if tasks is None:
             if not create:
                 return None
-            self._doc.add("tasks", tomlkit.aot())
-        return self._doc["tasks"]
+            aot = tomlkit.aot()
+            self._insert_tasks_aot(aot)
+            return aot
+        if isinstance(tasks, AoT):
+            return tasks
+        if isinstance(tasks, Array):
+            # Inline `tasks = [{...}, ...]` (or legacy `tasks = []` written
+            # by older Huginn): convert to a real AoT at canonical position.
+            aot = tomlkit.aot()
+            for item in list(tasks):
+                table = tomlkit.table()
+                for key, value in dict(item).items():
+                    table.add(key, value)
+                aot.append(table)
+            replaced = False
+            for index, (key, _value) in enumerate(self._doc.body):
+                if key is not None and getattr(key, "key", None) == "tasks":
+                    self._doc.body[index] = (key, aot)
+                    replaced = True
+                    break
+            if not replaced:
+                with_feedback = self._doc
+                try:
+                    with_feedback.remove("tasks")
+                except Exception:
+                    pass
+                self._insert_tasks_aot(aot)
+            else:
+                # Moved into canonical position is unnecessary here: a
+                # body-level array already sits where the user put it.
+                pass
+            return aot
+        return tasks
 
     # -- model snapshot -----------------------------------------------------
     def to_data(self) -> ManifestData:
@@ -250,7 +306,13 @@ class Manifest:
             table.add("file", normalize_note_path(file))
         table.add("created_at", now)
         table.add("updated_at", now)
-        self._tasks_aot(create=True).append(table)
+        aot = self._tasks_aot(create=True)
+        if len(aot) > 0:  # blank line separator before subsequent [[tasks]]
+            try:
+                table.trivia.indent = "\n"
+            except Exception:
+                pass
+        aot.append(table)
         return self.get_task(task_id)  # type: ignore[return-value]
 
     def update_task(self, task_id: str, **changes) -> Task:

@@ -1,0 +1,125 @@
+"""huginn status [--all] [--brief] [--json via global flag].
+
+Warm-cache fast path (§4.2): when the manifest fingerprint matches the
+SQLite mirror, render from tasks_index/device_cache without reparsing
+TOML. Falls back to a full manifest parse on any cache mismatch.
+"""
+
+from __future__ import annotations
+
+import typer
+
+from huginn.cli.commands.common import (
+    CliState,
+    current_profile,
+    emit,
+    load_fast_view,
+    load_manifest,
+    resolve_paths,
+    state_from_ctx,
+)
+from huginn.core.predicates import runnable_here
+from huginn.git.repo import current_branch
+
+
+def status_command(
+    ctx: typer.Context,
+    show_all: bool = typer.Option(False, "--all", help="Show tasks for all devices."),
+    brief: bool = typer.Option(False, "--brief", help="Compact 3-5 line summary (git hooks)."),
+) -> None:
+    state: CliState = state_from_ctx(ctx)
+    paths = resolve_paths(state)
+    branch = current_branch(paths.repo_root) or "not-a-repo"
+    device_label = "unmatched"
+
+    fast = load_fast_view(paths, state)
+    if fast is not None:
+        project_name = fast.project_name
+        profile = fast.profile
+        alias = fast.alias
+        here_map = fast.runnable
+        handoff = fast.handoff
+        all_tasks = fast.tasks
+    else:
+        manifest = load_manifest(paths)
+        data = manifest.to_data()
+        project_name = data.project.name
+        profile, alias = current_profile(paths, state, data)
+        all_tasks = data.tasks
+        here_map = {
+            t.id: runnable_here(t.device, profile, matched_alias=alias, devices=data.devices)
+            for t in all_tasks
+        }
+        h = data.handoff
+        handoff = (
+            {"source_device": h.source_device, "target_device": h.target_device,
+             "branch": h.branch, "summary": h.summary}
+            if h is not None else None
+        )
+
+    if alias:
+        device_label = alias
+    visible = all_tasks if show_all else [t for t in all_tasks if here_map.get(t.id)]
+    counts = {
+        s: sum(1 for t in visible if t.status == s)
+        for s in ("todo", "in_progress", "done")
+    }
+    next_task = next((t for t in visible if t.status != "done"), None)
+    scope = "all" if show_all else "this device"
+
+    if state.json:
+        emit(state, {
+            "project": project_name,
+            "branch": branch,
+            "storage_mode": paths.storage_mode,
+            "device": device_label,
+            "profile": {
+                "hostname": profile.hostname, "os": profile.os, "arch": profile.arch,
+                "ram_gb": profile.ram_gb, "gpu_vendor": profile.gpu_vendor,
+                "gpu_model": profile.gpu_model, "vram_gb": profile.vram_gb,
+                "is_headless": profile.is_headless, "is_ssh": profile.is_ssh,
+            },
+            "handoff": handoff,
+            "counts": counts,
+            "tasks": [
+                {"id": t.id, "title": t.title, "status": t.status,
+                 "device": t.device, "tags": list(t.tags), "file": t.file,
+                 "runnable_here": here_map.get(t.id, False)}
+                for t in visible
+            ],
+        }, "")
+        return
+
+    if brief:
+        lines = [
+            f"huginn: {project_name} @ {branch}",
+            f"device: {device_label} - {profile.summary()}",
+            f"tasks ({scope}): {counts['todo']} todo, "
+            f"{counts['in_progress']} in progress, {counts['done']} done",
+        ]
+        if next_task is not None:
+            lines.append(f"next: {next_task.id} {next_task.title}")
+        if handoff is not None:
+            arrow = f"{handoff['source_device']} -> {handoff['target_device']}"
+            lines.append(f"handoff: {arrow}: {handoff['summary']}")
+        typer.echo("\n".join(lines[:5]))
+        return
+
+    lines = [
+        f"project: {project_name} (storage: {paths.storage_mode})",
+        f"branch: {branch}",
+        f"device: {device_label} - {profile.summary()}",
+    ]
+    if handoff is not None:
+        lines.append(
+            f"handoff: {handoff['source_device']} -> {handoff['target_device']} "
+            f"on {handoff['branch']}: {handoff['summary']}"
+        )
+    lines.append(
+        f"tasks ({scope}): {counts['todo']} todo, "
+        f"{counts['in_progress']} in progress, {counts['done']} done"
+    )
+    for t in visible:
+        marker = " " if t.status == "done" else "*"
+        lines.append(f" {marker} {t.id} [{t.status}] {t.device} {t.title}")
+    typer.echo("\n".join(lines))

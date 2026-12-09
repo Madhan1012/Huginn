@@ -74,6 +74,34 @@ def test_conflict_markers_raise_with_section(tmp_path):
     assert "huginn doctor" in str(excinfo.value)
 
 
+def test_add_after_reload_of_empty_tasks(tmp_path):
+    # Regression: an empty AoT serializes as `tasks = []` (plain Array on
+    # reload); appending must still render valid [[tasks]] TOML.
+    path = tmp_path / ".tasks"
+    Manifest.create(path, "demo").save()
+    manifest = Manifest.load(path)
+    task = manifest.add_task("first", tags=["x"])
+    manifest.save()
+    assert "[[tasks]]" in path.read_text(encoding="utf-8")
+    assert Manifest.load(path).tasks[0].id == task.id
+
+
+def test_canonical_order_after_reload_adds(tmp_path):
+    # Regression: [[tasks]] must stay between [devices.*] and [files.*]
+    # across save/load/add cycles (empty-AoT serialization pitfall).
+    path = tmp_path / ".tasks"
+    Manifest.create(path, "demo", device_alias="laptop", hostname="h").save()
+    for title in ("one", "two"):
+        manifest = Manifest.load(path)
+        manifest.add_task(title)
+        manifest.set_note("a.py", "n")
+        manifest.save()
+    text = path.read_text(encoding="utf-8")
+    assert text.index("[devices.laptop]") < text.index("[[tasks]]")
+    assert text.index("[[tasks]]") < text.index('[files."a.py"]')
+    assert [t.title for t in Manifest.load(path).tasks] == ["one", "two"]
+
+
 def test_validation_rejects_bad_status(tmp_path):
     path = tmp_path / ".tasks"
     path.write_text(
