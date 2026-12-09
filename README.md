@@ -13,9 +13,13 @@
 Install and run (Python 3.11+, no Node.js required):
 
 ```bash
-uv sync            # or: pip install .
-uv run huginn --help
+conda activate hug                 # development environment
+pip install -r requirements.txt    # pinned deps from uv.lock (runtime + dev)
+pip install -e .                   # editable huginn + `huginn` CLI entry point
+huginn --help
 ```
+
+(With uv instead of conda: `uv sync && uv run huginn --help`.)
 
 ```bash
 huginn init --no-ui                 # probe hardware, create .tasks + __tasks__/index.db

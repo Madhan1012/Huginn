@@ -13,3 +13,4 @@ __tasks__/
 !/docs/REPORT.txt
 *.txt
 !docs/REPORT.txt
+!/requirements.txt

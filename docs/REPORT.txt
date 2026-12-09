@@ -208,3 +208,30 @@ Phase 1 complete (Milestones 1.1-1.5). Not in Phase 1: Web Studio/server/
 SSE (Milestone 2); handoff/resume/sync, Shadow Ref plumbing, git hooks,
 TUI (Milestone 3). Shadow *paths* are resolved and `init --shadow`
 writes there, but no ref plumbing exists yet, per plan sequencing.
+
+================================================================================
+Commit: chore: track requirements.txt, switch to conda hug env
+--------------------------------------------------------------------------------
+Post-Phase-1 environment change (not a Phase 1 module):
+
+Changes:
+- .gitignore: `!/requirements.txt` exception after the blanket `*.txt`
+  rule, so requirements.txt is pushable while other .txt files stay
+  ignored (docs/REPORT.txt exception unchanged).
+- requirements.txt: regenerated from uv.lock via
+  `uv export --frozen --no-emit-project --no-hashes` (24 pinned packages,
+  runtime + dev). Replaces a stray system-wide pip-freeze file that was
+  sitting untracked in the repo root (159 unrelated packages incl. a
+  local file:// path).
+- .venv/ deleted; development now uses the existing conda env `hug`
+  (Python 3.12.16): deps installed with uv pip into that env's python,
+  plus editable `pip install -e .` (provides the `huginn` CLI in hug).
+- README.md: install instructions switched to the conda hug flow
+  (uv shown as alternative).
+
+Verification (in conda env hug, no .venv recreated):
+`conda run -n hug python -m pytest -q` (46 passed),
+`conda run -n hug python -m ruff check src tests` (clean),
+`conda run -n hug python -m mypy src/huginn` (clean),
+`conda run -n hug huginn --version` -> huginn 0.1.0;
+`git status` shows requirements.txt as trackable (??) and .venv absent.
