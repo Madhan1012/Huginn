@@ -82,7 +82,15 @@ def collect_entries(
                     continue
                 if _is_ignored(spec, rel, is_dir):
                     continue
-                entries[rel] = (stat.st_size, stat.st_mtime_ns, is_dir)
+                if is_dir:
+                    # Directory size/mtime are volatile (they settle
+                    # asynchronously on Windows, change whenever children
+                    # change everywhere) and carry no change signal beyond
+                    # the entries themselves - normalize to a constant so
+                    # incremental scans stay stable.
+                    entries[rel] = (0, 0, True)
+                else:
+                    entries[rel] = (stat.st_size, stat.st_mtime_ns, is_dir)
                 if is_dir:
                     stack.append((Path(entry.path), f"{rel}/"))
     return entries

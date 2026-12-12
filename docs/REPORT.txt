@@ -1015,6 +1015,28 @@ flake (py3.12):
   path on earlier segments). Product fix: the gh issue body is now a
   single line ("Huginn task tsk-01 · Status: todo · File: …"), which
   is also the safer shape for real gh.cmd shims on Windows.
+
+================================================================================
+Commit: fix: normalize directory stats in scanner
+--------------------------------------------------------------------------------
+Fifth CI iteration (run 48999325494): 8/9 jobs green; only
+windows/py3.13 failed - second scan reported updated=1 of 3 entries
+while all Linux/macOS jobs passed strict unchanged==total.
+
+Root cause: directory (size, mtime) is volatile - directory timestamps
+settle asynchronously on Windows after creation, and change whenever
+children change on every platform. It carries no change signal beyond
+the entries themselves, yet the scanner compared it, causing spurious
+per-directory updates (12-26 in the 10k test).
+
+Fix (product): collect_entries now normalizes directory rows to
+(size=0, mtime_ns=0); files keep strict (size, mtime_ns) comparison.
+Pre-existing DBs migrate naturally (one-time update per directory row,
+then stable). The nt-only tolerance in the 10k test is removed -
+strict unchanged==total asserted on all platforms again.
+
+Verification: scanner tests + full suite pass locally (112 tests),
+ruff clean; sixth matrix run pushed - verdict in the next docs commit.
 - Scanner test flake (added=2 vs expected >=3 on windows py3.12,
   despite the stat retry): transient enumeration misses under
   antivirus load on Windows runners. Assertion relaxed to >=2 with
