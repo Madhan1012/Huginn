@@ -37,6 +37,7 @@ from huginn.cli.commands.extras import (
 )
 from huginn.cli.commands.handoff import handoff_command, resume_command, sync_command
 from huginn.cli.commands.init import init_command
+from huginn.cli.commands.merge_driver import merge_driver_command
 from huginn.cli.commands.notes import note_command, scratch_command
 from huginn.cli.commands.status import status_command
 from huginn.cli.commands.tasks import (
@@ -116,6 +117,7 @@ app.command(
 )(config_command)
 app.command("backup")(backup_command)
 app.command("restore")(restore_command)
+app.command("merge-driver")(merge_driver_command)
 # Built-in verb aliases (Milestone 2.5; user aliases arrive with global
 # config in Milestone 4.2).
 app.command("st")(status_command)

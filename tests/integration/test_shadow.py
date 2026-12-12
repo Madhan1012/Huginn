@@ -81,7 +81,7 @@ def test_shadow_sync_push_and_resume_second_clone(shadow_repo, tmp_path):
     assert not (b / ".tasks").exists()
 
 
-def test_shadow_divergence_is_clean_error(shadow_repo, tmp_path):
+def test_shadow_divergence_auto_merges_non_conflicting(shadow_repo, tmp_path):
     repo = shadow_repo
     origin = tmp_path / "origin.git"
     subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
@@ -100,6 +100,10 @@ def test_shadow_divergence_is_clean_error(shadow_repo, tmp_path):
     _hug(repo, "add", "a-only task")
     _hug(b, "add", "b-only task")
     assert _hug(repo, "sync").exit_code == 0
+    # Structured merge driver (4.3) auto-merges disjoint task additions.
     result = _hug(b, "sync")
-    assert result.exit_code == 1
-    assert "diverged" in result.output
+    assert result.exit_code == 0, result.output
+    titles = [
+        t.title for t in Manifest.load(b / "__tasks__" / "shadow" / ".tasks").to_data().tasks
+    ]
+    assert "a-only task" in titles and "b-only task" in titles and "base task" in titles

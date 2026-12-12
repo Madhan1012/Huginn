@@ -721,6 +721,39 @@ Changes:
 Verification: pytest 96 passed, ruff clean, mypy clean (82 files).
 
 ================================================================================
+Commit: git: structured merge driver
+--------------------------------------------------------------------------------
+Milestone 4.3 - Structured .tasks merge driver.
+
+Changes:
+- git/merge_driver.py: merge_manifests(ancestor, current, other) ->
+  (ok, merged_text, conflicts). Tasks merge by stable ID with
+  field-level three-way rules (tags union on both-changed); comments
+  union append-only by (author, text, created_at); subtasks union by
+  title with per-title three-way done state; file notes, scratchpads,
+  doc, project name, devices (capabilities union), and handoff use
+  three-way rules. Same-field both-changed edits are reported as
+  conflicts (current side kept in output). Key case handled: both
+  clones independently minting the same tsk-NN for different tasks -
+  the other task is preserved under a fresh local ID instead of a
+  false conflict (caught by tests, fixed same-commit).
+- cli merge-driver <ancestor> <current> <other>: git driver protocol
+  (%O %A %B - rewrites current in place, exit 1 with per-field conflict
+  diagnostics on stderr). --install appends `.tasks merge=huginn` to
+  .gitattributes and sets merge.huginn.driver/name in git config.
+- git/shadow.py: diverged shadow refs now auto-merge through the
+  driver (merge-base ancestor, asset union without pruning local-only
+  files, merged commit on the local ref) and only fail with the
+  conflict list when genuinely ambiguous.
+- tests/integration/test_merge_driver.py: disjoint adds + comment
+  union, same-field conflict reporting, one-side-wins, CLI driver
+  protocol + --install (gitattributes + git config verified).
+  test_shadow.py divergence test updated: disjoint offline edits now
+  auto-merge and both tasks survive on the syncing clone.
+
+Verification: pytest 100 passed, ruff clean, mypy clean (85 files).
+
+================================================================================
 Commit: chore: ci matrix and release checks
 --------------------------------------------------------------------------------
 Milestone 3.5 - Cross-platform hardening & release readiness (CI half;

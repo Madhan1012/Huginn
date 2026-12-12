@@ -108,12 +108,18 @@ def materialize(paths: WorkspacePaths, ref: str = REF) -> bool:
         return False
     paths.manifest_path.parent.mkdir(parents=True, exist_ok=True)
     paths.manifest_path.write_text(content, encoding="utf-8", newline="\n")
+    _materialize_assets(paths, ref, prune=True)
+    return True
+
+
+def _materialize_assets(paths: WorkspacePaths, ref: str, *, prune: bool = True) -> None:
+    root = paths.repo_root
     listing = git.run_git(root, ["ls-tree", "-r", "--name-only", ref]) or ""
     wanted = {
         line.strip() for line in listing.splitlines()
         if line.strip().startswith(".tasks.assets/")
     }
-    if paths.assets_dir.is_dir():
+    if prune and paths.assets_dir.is_dir():
         for stale in paths.assets_dir.rglob("*"):
             if stale.is_file():
                 arc = ".tasks.assets/" + stale.relative_to(paths.assets_dir).as_posix()
@@ -124,7 +130,6 @@ def materialize(paths: WorkspacePaths, ref: str = REF) -> bool:
         target = paths.assets_dir / arcpath[len(".tasks.assets/"):]
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((blob or "").encode())
-    return True
 
 
 def _push_ref(paths: WorkspacePaths) -> bool:
@@ -223,11 +228,45 @@ def _fetch_and_materialize(paths: WorkspacePaths) -> dict:
             materialize(paths, REMOTE_REF)
             pulled = True
         elif not _is_ancestor(root, remote, local):
-            raise ShadowError(
-                "shadow refs diverged (both sides committed since last sync) - "
-                "resolve manually or use the Milestone 4.3 merge driver"
-            )
+            pulled = _try_shadow_merge(paths, local, remote)
     return {"pulled": pulled, "remote": remote, "local": _resolve(root, REF)}
+
+
+def _try_shadow_merge(paths: WorkspacePaths, local: str, remote: str) -> bool:
+    """Auto-merge diverged shadow refs via the structured merge driver.
+
+    On success the merged manifest is committed locally (caller pushes on
+    sync). On genuine conflicts raises ShadowError listing them.
+    """
+    from huginn.git.merge_driver import merge_manifests
+
+    root = paths.repo_root
+    base_out = git.run_git(root, ["merge-base", local, remote])
+    if not base_out:
+        raise ShadowError(
+            "shadow refs diverged with no common ancestor - "
+            "resolve manually (delete one side's refs/huginn/main)"
+        )
+    base = base_out.strip()
+    texts: dict[str, str] = {}
+    for label, ref in (("ancestor", base), ("other", remote)):
+        content = git.run_git(root, ["show", f"{ref}:.tasks"])
+        if content is None:
+            raise ShadowError(f"shadow merge: cannot read {label} manifest from {ref[:12]}")
+        texts[label] = content
+    if not paths.manifest_path.is_file():
+        raise ShadowError("shadow merge: local manifest missing")
+    ok, merged_text, conflicts = merge_manifests(
+        texts["ancestor"], paths.manifest_path.read_text(encoding="utf-8"), texts["other"]
+    )
+    if not ok:
+        raise ShadowError(
+            "shadow refs diverged with conflicting edits: " + ", ".join(conflicts)
+        )
+    paths.manifest_path.write_text(merged_text, encoding="utf-8", newline="\n")
+    _materialize_assets(paths, REMOTE_REF, prune=False)
+    commit_shadow(paths, "huginn: shadow merge")
+    return True
 
 
 def shadow_resume(paths: WorkspacePaths, *, pull: bool = True) -> dict:
