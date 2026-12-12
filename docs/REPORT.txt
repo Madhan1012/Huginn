@@ -568,6 +568,39 @@ Changes:
 Verification: pytest 77 passed, ruff clean, mypy clean (68 files).
 
 ================================================================================
+Commit: git: shadow ref storage
+--------------------------------------------------------------------------------
+Milestone 3.2 - Shadow Ref storage mode (FR-8): full plumbing engine
+replacing the 3.1 stub.
+
+Changes:
+- git/shadow.py: commit_shadow() via temp-index plumbing (read-tree
+  --empty into GIT_INDEX_FILE, hash-object -w per file, update-index
+  --cacheinfo, write-tree, commit-tree with parent, update-ref
+  refs/huginn/main; tree-compare skips redundant commits).
+  materialize() writes .tasks/.tasks.assets from a ref and prunes stale
+  assets. _fetch_and_materialize() fast-forwards via
+  refs/huginn/remote/main tracking ref, first committing any
+  uncommitted shadow edits onto the local ref (when one exists) so a
+  fast-forward can never silently overwrite local work - this is what
+  makes true divergence detectable with a clean error instead of data
+  loss (caught by test, fixed same-commit).
+- shadow_handoff/resume/sync wired through git/handoff.py dispatch:
+  handoff commits+pushes the ref without touching HEAD/index/status;
+  resume fetches+materializes (working branch untouched, noted in
+  output); sync commits local shadow files then pushes, or
+  fast-forwards when remote is ahead. Diverged refs fail cleanly
+  (structured merge is Milestone 4.3).
+- cli/commands/doctor.py: shadow ref existence check with the current
+  short SHA (or the exact remediation command).
+- tests/integration/test_shadow.py: handoff leaves working tree clean
+  (ref verified via git show), sync pushes to bare origin + second
+  clone resumes the task from shadow storage only, divergence yields a
+  clean exit-1 error.
+
+Verification: pytest 80 passed, ruff clean, mypy clean (69 files).
+
+================================================================================
 Commit: server: fastapi loopback api
 --------------------------------------------------------------------------------
 Milestone 2.1 - FastAPI loopback server & REST API (FR-4/5/6).

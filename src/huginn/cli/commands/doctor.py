@@ -57,6 +57,15 @@ def doctor_command(
     if paths.is_shadow:
         checks.append(("shadow manifest", paths.manifest_path.is_file(),
                        f"shadow manifest at {paths.manifest_path}"))
+        from huginn.git.repo import run_git
+
+        ref_sha = run_git(paths.repo_root, ["rev-parse", "--verify", "-q", "refs/huginn/main"])
+        checks.append((
+            "shadow ref",
+            bool(ref_sha),
+            f"refs/huginn/main at {ref_sha.strip()[:12]}" if ref_sha
+            else "no refs/huginn/main yet - run `huginn handoff ...` or `huginn sync`",
+        ))
 
     # 3. .git/info/exclude registration.
     in_git = is_git_repo(paths.repo_root)
