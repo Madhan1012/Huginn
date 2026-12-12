@@ -899,6 +899,43 @@ Phase 5 partial status: 5.1 + 5.2 complete (commits above); 5.3-5.5
 remain planned and untouched.
 
 ================================================================================
+Commit: web: react studio frontend
+--------------------------------------------------------------------------------
+Phase 5.3 - React + TipTap frontend rewrite (replaces the vanilla slice).
+
+Changes:
+- frontend/ (new, build-time only): Vite + React 19 + TypeScript +
+  TipTap 3 (StarterKit, Image, TaskList/TaskItem), marked + turndown
+  for Markdown <-> HTML conversion in the doc editor.
+  * src/App.tsx: feature parity with the vanilla slice - header with
+    scope toggle, file sidebar with badges, Board (drag-and-drop
+    between columns) / List views, add-task form, scratchpad tabs,
+    320px inspector (git status, note editor, linked tasks),
+    onboarding wizard modal (working-tree/shadow), Cmd/Ctrl+K command
+    palette, n/d/1/2/3 shortcuts, SSE live reload.
+  * src/DocEditor.tsx: TipTap rich-text editor - toolbar (headings,
+    bold, lists, checklist, code, quote), slash menu (/h1, /h2,
+    /checklist, /list, /code, /callout filters as you type), and
+    clipboard image paste (uploads to POST /api/assets, inserts the
+    served image at the cursor). Markdown round-trips via
+    marked/turndown with a GitHub-style task-list rule; external SSE
+    updates never clobber the editor while focused.
+  * src/api.ts typed client (keeps the X-Huginn-Request CSRF header).
+- Build: `npm run build` = `tsc --noEmit && vite build`; output goes
+  to src/huginn/web/static/ (emptyOutDir) with base /static/, so the
+  pre-compiled bundle (index + assets/index-*.js 713KB / 226KB gzipped
+  + css) ships inside the Python wheel with no Node runtime needed.
+  package-lock.json committed for reproducible builds.
+- tests/server/test_web_static.py updated for hashed Vite assets:
+  index references /static/assets/*.js|css, bundle contains wizard/
+  board/palette/inspector markers, assets serve 200.
+- Live smoke: real `huginn ui` served the React index and the 713KB
+  JS bundle (HTTP 200) in a temp repo.
+
+Verification: npm run build (typecheck + vite) clean; pytest 108
+passed, ruff clean, mypy clean.
+
+================================================================================
 Commit: chore: ci matrix and release checks
 --------------------------------------------------------------------------------
 Milestone 3.5 - Cross-platform hardening & release readiness (CI half;

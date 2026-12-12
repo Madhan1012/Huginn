@@ -14,20 +14,22 @@ def test_studio_slice_served(tmp_path):
     index = client.get("/")
     assert index.status_code == 200
     assert "Huginn Studio" in index.text
-    assert "/static/app.js" in index.text
+    assert 'id="root"' in index.text
 
-    js = client.get("/static/app.js")
+    import re
+
+    js_match = re.search(r"/static/assets/[^\"']+\.js", index.text)
+    assert js_match, "built JS bundle not referenced from index.html"
+    js = client.get(js_match.group(0))
     assert js.status_code == 200
-    assert "EventSource" in js.text and "/api/tasks" in js.text
-    # Phase 5.1 polish: board + drag-drop, wizard, palette, inspector.
-    for marker in ("id=\"board\"", "id=\"wizard-overlay\"", "id=\"palette-overlay\"",
-                   "id=\"inspector\"", "data-status=\"in_progress\""):
-        assert marker in index.text, marker
-    for marker in ("dragstart", "palette", "wizard", "inspector"):
+    # Phase 5.1/5.3 features compiled into the React bundle.
+    for marker in ("EventSource", "/api/tasks", "Welcome to Huginn",
+                   "In Progress", "Type a command", "Inspector"):
         assert marker in js.text, marker
 
-    css = client.get("/static/style.css")
-    assert css.status_code == 200
+    css_match = re.search(r"/static/assets/[^\"']+\.css", index.text)
+    assert css_match
+    assert client.get(css_match.group(0)).status_code == 200
 
     # Note round-trip used by the inspector panel.
     client.put(
