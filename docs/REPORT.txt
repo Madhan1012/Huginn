@@ -899,6 +899,39 @@ Phase 5 partial status: 5.1 + 5.2 complete (commits above); 5.3-5.5
 remain planned and untouched.
 
 ================================================================================
+Commit: docs: readme overhaul and working guide
+--------------------------------------------------------------------------------
+Checkup + documentation (with two stale-string fixes found by the audit).
+
+Checkup findings:
+- Full suite green: pytest 108 passed, ruff + mypy clean; 20 commits
+  ahead of origin (unpushed) at audit time.
+- No LICENSE file despite MIT declared in pyproject.toml -> added.
+- Two stale user-facing strings: ui.py headless fallback claimed the
+  TUI "arrives in Milestone 3.3" (it exists - message now gives the
+  install hint), and the server root fallback claimed the frontend
+  "arrives in Milestone 2.3" (now points at `npm run build`).
+
+Changes:
+- README.md rewritten in professional FOSS style: badges (CI, MIT,
+  Python 3.11+, version), features, quick start (pip/pipx/uv/conda),
+  usage table by area, terminal transcript, architecture diagram,
+  development section (tests/lint/typecheck/frontend build), status &
+  roadmap with honest known gaps, contributing, license.
+- WORKING.md (new, 584 lines): in-depth technical companion - invariants,
+  architecture, package layout, storage formats (.tasks/SQLite/assets/
+  WorkspacePaths), manifest engine details (round-trip, AoT insertion,
+  undo journal, archive), hardware/predicates, scanner, CLI dispatch +
+  fast path + aliases, git subsystem (handoff/shadow/hooks/merge
+  driver), collaboration, web backend security + endpoint table,
+  watcher/SSE loop guard, React frontend + build pipeline, TUI,
+  lifecycle extras, end-to-end flows, measured performance table,
+  error-handling philosophy, testing map, known limitations.
+
+Verification: pytest 108 passed, ruff clean; markdown fences balanced;
+README anchor to WORKING.md section verified against heading.
+
+================================================================================
 Commit: web: react studio frontend
 --------------------------------------------------------------------------------
 Phase 5.3 - React + TipTap frontend rewrite (replaces the vanilla slice).

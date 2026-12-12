@@ -61,8 +61,8 @@ def _launch_tui(paths: WorkspacePaths) -> None:
         from huginn.tui.app import run_tui
     except ImportError:
         typer.echo(
-            "Headless/SSH environment: the Textual TUI arrives in "
-            "Milestone 3.3; the Web Studio is not reachable from here."
+            "Headless/SSH environment, but the Textual TUI is not installed: "
+            'install the tui extra first: pip install "huginn[tui]"'
         )
         return
     run_tui(paths)

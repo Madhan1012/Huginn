@@ -96,7 +96,7 @@ def create_app(paths: WorkspacePaths, *, start_watcher: bool = True) -> FastAPI:
             return FileResponse(index)
         return {
             "service": "huginn-web-studio",
-            "status": "api-only build (frontend arrives in Milestone 2.3)",
+            "status": "frontend bundle missing - run `npm run build` in frontend/",
             "endpoints": "/docs",
         }
 
