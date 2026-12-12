@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import os
 import tempfile
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path, PurePosixPath
 
 import tomlkit
@@ -18,6 +18,7 @@ from huginn.core.conflicts import ManifestConflictError, scan_text
 from huginn.core.ids import next_task_id
 from huginn.core.models import (
     SCHEMA_VERSION,
+    TASK_PRIORITIES,
     TASK_STATUSES,
     Device,
     Handoff,
@@ -137,6 +138,19 @@ class Manifest:
                 raise ManifestValidationError(
                     f"task {task_id} status must be one of {TASK_STATUSES}, got {status!r}"
                 )
+            priority = raw.get("priority")
+            if priority is not None and str(priority) not in TASK_PRIORITIES:
+                raise ManifestValidationError(
+                    f"task {task_id} priority must be one of {TASK_PRIORITIES}, got {priority!r}"
+                )
+            due = raw.get("due")
+            if due is not None and not isinstance(due, date):
+                try:
+                    date.fromisoformat(str(due))
+                except ValueError as exc:
+                    raise ManifestValidationError(
+                        f"task {task_id} due must be ISO date YYYY-MM-DD, got {due!r}"
+                    ) from exc
 
     # -- raw accessors ------------------------------------------------------
     def _raw_tasks(self):
@@ -233,6 +247,9 @@ class Manifest:
                     device=str(raw.get("device", "@any")),
                     tags=[str(t) for t in raw.get("tags", [])],
                     file=(str(raw["file"]) if raw.get("file") else None),
+                    assignee=(str(raw["assignee"]) if raw.get("assignee") else None),
+                    priority=(str(raw["priority"]) if raw.get("priority") else None),
+                    due=raw.get("due"),
                     created_at=raw.get("created_at"),
                     updated_at=raw.get("updated_at"),
                 )
@@ -274,6 +291,16 @@ class Manifest:
     def tasks(self) -> list[Task]:
         return self.to_data().tasks
 
+    def _all_task_ids(self) -> list[str]:
+        """Live + archived IDs, so archived IDs are never reused."""
+        ids = [t.id for t in self.tasks]
+        archive = self._doc.get("archive")
+        if archive is not None:
+            for raw in archive:
+                if raw.get("id"):
+                    ids.append(str(raw["id"]))
+        return ids
+
     def get_task(self, task_id: str) -> Task | None:
         for task in self.tasks:
             if task.id == task_id:
@@ -287,11 +314,14 @@ class Manifest:
         device: str = "@any",
         tags: list[str] | None = None,
         file: str | None = None,
+        assignee: str | None = None,
+        priority: str | None = None,
+        due: date | str | None = None,
         created_at: datetime | None = None,
     ) -> Task:
         if not title.strip():
             raise ManifestValidationError("task title must not be empty")
-        task_id = next_task_id(t.id for t in self.tasks)
+        task_id = next_task_id(self._all_task_ids())
         now = created_at or _now()
         table = tomlkit.table()
         table.add("id", task_id)
@@ -304,6 +334,17 @@ class Manifest:
             table.add("tags", arr)
         if file:
             table.add("file", normalize_note_path(file))
+        if assignee:
+            table.add("assignee", assignee)
+        if priority is not None:
+            if priority not in TASK_PRIORITIES:
+                raise ManifestValidationError(
+                    f"priority must be one of {TASK_PRIORITIES}, got {priority!r}"
+                )
+            table.add("priority", priority)
+        if due is not None:
+            due_date = date.fromisoformat(str(due)) if isinstance(due, str) else due
+            table.add("due", due_date)
         table.add("created_at", now)
         table.add("updated_at", now)
         aot = self._tasks_aot(create=True)
@@ -316,7 +357,10 @@ class Manifest:
         return self.get_task(task_id)  # type: ignore[return-value]
 
     def update_task(self, task_id: str, **changes) -> Task:
-        allowed = {"title", "status", "device", "tags", "file"}
+        allowed = {
+            "title", "status", "device", "tags", "file",
+            "assignee", "priority", "due",
+        }
         unknown = set(changes) - allowed
         if unknown:
             raise ManifestValidationError(f"unknown task fields: {sorted(unknown)}")
@@ -333,8 +377,21 @@ class Manifest:
                         raw[key] = arr
                     elif key == "file" and value:
                         raw[key] = normalize_note_path(value)
-                    elif key == "file":
+                    elif key in ("file", "assignee", "due") and value is None:
                         raw.pop(key, None)
+                    elif key == "priority":
+                        if value is not None and value not in TASK_PRIORITIES:
+                            raise ManifestValidationError(
+                                f"priority must be one of {TASK_PRIORITIES} or None, got {value!r}"
+                            )
+                        if value is None:
+                            raw.pop(key, None)
+                        else:
+                            raw[key] = value
+                    elif key == "due":
+                        raw[key] = (
+                            date.fromisoformat(str(value)) if isinstance(value, str) else value
+                        )
                     else:
                         raw[key] = value
                 raw["updated_at"] = _now()
@@ -362,6 +419,25 @@ class Manifest:
                             break
                 return task  # type: ignore[return-value]
         raise ManifestValidationError(f"no such task: {task_id}")
+
+    def archive_done_tasks(self) -> list[Task]:
+        """Move done tasks into a trailing [archive] AoT; returns them."""
+        done = [t for t in self.tasks if t.status == "done"]
+        if not done:
+            return []
+        if "archive" not in self._doc:
+            self._doc.add("archive", tomlkit.aot())
+        archive_aot = self._doc["archive"]
+        done_ids = {t.id for t in done}
+        for raw in list(self._raw_tasks()):
+            if str(raw.get("id")) in done_ids:
+                table = tomlkit.table()
+                for key, value in dict(raw).items():
+                    table.add(key, value)
+                archive_aot.append(table)
+        for task in done:
+            self.delete_task(task.id)
+        return done
 
     def set_project_name(self, name: str) -> None:
         if not name.strip():

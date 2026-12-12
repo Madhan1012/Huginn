@@ -45,6 +45,9 @@ def create_task(request: Request, body: dict = Body(...)) -> dict:
             device=str(body.get("device") or "@any"),
             tags=[str(t) for t in body.get("tags") or []],
             file=body.get("file"),
+            assignee=body.get("assignee"),
+            priority=body.get("priority"),
+            due=body.get("due"),
         )
     except ManifestValidationError as exc:
         raise validation_error(exc) from exc
@@ -59,12 +62,6 @@ def update_task(task_id: str, request: Request, body: dict = Body(...)) -> dict:
     state = get_state(request)
     manifest = load_manifest(state)
     changes = {k: body[k] for k in _PATCHABLE if k in body}
-    # Core update_task only knows Phase-1 fields until Milestone 2.5 lands;
-    # forward assignee/priority/due once supported, ignore otherwise.
-    changes = {
-        k: v for k, v in changes.items()
-        if k in ("title", "status", "device", "tags", "file")
-    }
     try:
         task = manifest.update_task(task_id, **changes)
     except ManifestValidationError as exc:

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 TaskStatus = Literal["todo", "in_progress", "done"]
 TASK_STATUSES: tuple[str, ...] = ("todo", "in_progress", "done")
+TASK_PRIORITIES: tuple[str, ...] = ("low", "normal", "high")
 STORAGE_MODES: tuple[str, ...] = ("working_tree", "shadow")
 SCHEMA_VERSION = "1.0.0"
 
@@ -41,12 +42,21 @@ class Task:
     device: str = "@any"
     tags: list[str] = field(default_factory=list)
     file: str | None = None
+    assignee: str | None = None
+    priority: str | None = None
+    due: date | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
     def __post_init__(self) -> None:
         if self.status not in TASK_STATUSES:
             raise ValueError(f"task status must be one of {TASK_STATUSES}, got {self.status!r}")
+        if self.priority is not None and self.priority not in TASK_PRIORITIES:
+            raise ValueError(
+                f"task priority must be one of {TASK_PRIORITIES} or None, got {self.priority!r}"
+            )
+        if isinstance(self.due, str):
+            self.due = date.fromisoformat(self.due)
         if not self.title.strip():
             raise ValueError("task title must not be empty")
 

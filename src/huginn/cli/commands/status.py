@@ -13,9 +13,11 @@ from huginn.cli.commands.common import (
     CliState,
     current_profile,
     emit,
+    filter_tasks,
     load_fast_view,
     load_manifest,
     resolve_paths,
+    sort_tasks,
     state_from_ctx,
 )
 from huginn.core.predicates import runnable_here
@@ -26,13 +28,18 @@ def status_command(
     ctx: typer.Context,
     show_all: bool = typer.Option(False, "--all", help="Show tasks for all devices."),
     brief: bool = typer.Option(False, "--brief", help="Compact 3-5 line summary (git hooks)."),
+    mine: bool = typer.Option(False, "--mine", help="Only tasks assigned to this device."),
+    unassigned: bool = typer.Option(False, "--unassigned", help="Only tasks with no assignee."),
+    overdue: bool = typer.Option(False, "--overdue", help="Only overdue tasks."),
 ) -> None:
     state: CliState = state_from_ctx(ctx)
     paths = resolve_paths(state)
     branch = current_branch(paths.repo_root) or "not-a-repo"
     device_label = "unmatched"
 
-    fast = load_fast_view(paths, state)
+    # assignee/priority/due live in the manifest, not tasks_index: the
+    # field filters need the full parse path.
+    fast = None if (mine or unassigned or overdue) else load_fast_view(paths, state)
     if fast is not None:
         project_name = fast.project_name
         profile = fast.profile
@@ -60,6 +67,10 @@ def status_command(
     if alias:
         device_label = alias
     visible = all_tasks if show_all else [t for t in all_tasks if here_map.get(t.id)]
+    visible = filter_tasks(
+        visible, alias=alias, mine=mine, unassigned=unassigned, overdue=overdue
+    )
+    visible = sort_tasks(visible)
     counts = {
         s: sum(1 for t in visible if t.status == s)
         for s in ("todo", "in_progress", "done")
@@ -84,6 +95,8 @@ def status_command(
             "tasks": [
                 {"id": t.id, "title": t.title, "status": t.status,
                  "device": t.device, "tags": list(t.tags), "file": t.file,
+                 "assignee": t.assignee, "priority": t.priority,
+                 "due": str(t.due) if t.due else None,
                  "runnable_here": here_map.get(t.id, False)}
                 for t in visible
             ],

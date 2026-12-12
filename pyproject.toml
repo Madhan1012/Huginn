@@ -23,6 +23,7 @@ tui = ["textual>=0.60"]
 
 [project.scripts]
 huginn = "huginn.cli.app:main"
+hug = "huginn.cli.app:main"
 
 [dependency-groups]
 dev = [

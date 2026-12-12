@@ -498,6 +498,43 @@ Changes:
 Verification: pytest 66 passed, ruff clean, mypy clean (62 files).
 
 ================================================================================
+Commit: cli: short ids, aliases, edit/search/undo
+--------------------------------------------------------------------------------
+Milestone 2.5 - Short-command UX & CLI completeness (core set).
+
+Changes:
+- Core: Task gains assignee/priority(low|normal|high)/due(date) fields
+  (validated in models + manifest schema validation); Manifest
+  add_task/update_task support them (None clears); archive_done_tasks()
+  moves done tasks to [archive]. Bugfix found by tests: ID generation
+  now considers archived IDs too, so IDs are never reused after archive.
+- ids.resolve_task_id(): `1`, `01`, `tsk-1` all resolve to `tsk-01`;
+  used by start/done/edit/delete/share (and later collaboration cmds).
+- CLI prompts: `add` without a title and start/done without an ID
+  prompt interactively (list shown for tasks; --json stays strict).
+- New commands: edit (--title/--device/--tag/--file/--assignee/
+  --priority/--due/--status + --clear-*), delete [--yes], archive,
+  search (titles/tags/notes/doc/scratchpads), undo (byte-exact restore
+  from a __tasks__/undo.json journal written by persist() before each
+  CLI mutation), open (studio/tasks/assets/doc), share (paste-ready
+  Markdown), export [--format json|csv|md] [--output], import
+  (CSV / JSON / Markdown checklists).
+- Filters + sorting: list/status gain --mine/--unassigned/--overdue;
+  visible tasks sort by priority (high first), due date, then ID.
+  Field filters bypass the status fast path (tasks_index has no such
+  columns) and use the full manifest parse.
+- Aliases: built-in st/ls/new/fin/did registered alongside canonical
+  names; pyproject adds the `hug` console script next to `huginn`
+  (editable reinstall into hug env verified: `hug --version` works).
+- Server: POST/PATCH /api/tasks now forward assignee/priority/due.
+- tests/integration/test_short_ux.py: short-ID unit resolution,
+  aliases, prompted add/done, priority/due/assignee + filters + sort,
+  edit/delete/archive (+ID-reuse regression), search/undo/open,
+  share/export/import CSV+MD+JSON round-trips.
+
+Verification: pytest 73 passed, ruff clean, mypy clean (64 files).
+
+================================================================================
 Commit: server: fastapi loopback api
 --------------------------------------------------------------------------------
 Milestone 2.1 - FastAPI loopback server & REST API (FR-4/5/6).

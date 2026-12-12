@@ -15,12 +15,23 @@ import typer
 from huginn import __version__
 from huginn.cli.commands.common import CliState
 from huginn.cli.commands.doctor import doctor_command
+from huginn.cli.commands.extras import (
+    export_command,
+    import_command,
+    open_command,
+    search_command,
+    share_command,
+    undo_command,
+)
 from huginn.cli.commands.init import init_command
 from huginn.cli.commands.notes import note_command, scratch_command
 from huginn.cli.commands.status import status_command
 from huginn.cli.commands.tasks import (
     add_command,
+    archive_command,
+    delete_command,
     done_command,
+    edit_command,
     list_command,
     start_command,
 )
@@ -58,6 +69,22 @@ app.command("note")(note_command)
 app.command("scratch")(scratch_command)
 app.command("doctor")(doctor_command)
 app.command("ui")(ui_command)
+app.command("edit")(edit_command)
+app.command("delete")(delete_command)
+app.command("archive")(archive_command)
+app.command("search")(search_command)
+app.command("undo")(undo_command)
+app.command("open")(open_command)
+app.command("share")(share_command)
+app.command("export")(export_command)
+app.command("import")(import_command)
+# Built-in verb aliases (Milestone 2.5; user aliases arrive with global
+# config in Milestone 4.2).
+app.command("st")(status_command)
+app.command("ls")(list_command)
+app.command("new")(add_command)
+app.command("fin")(done_command)
+app.command("did")(done_command)
 
 
 def main() -> None:

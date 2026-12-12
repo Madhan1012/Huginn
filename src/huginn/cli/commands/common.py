@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -95,6 +98,89 @@ def current_profile(
     return profile, alias
 
 
+def _write_undo_journal(paths: WorkspacePaths, manifest: Manifest) -> None:
+    """Snapshot the pre-mutation manifest text for `huginn undo`."""
+    try:
+        if not manifest.path.is_file():
+            return
+        previous = manifest.path.read_text(encoding="utf-8")
+        if previous == manifest.render():
+            return
+        paths.cache_dir.mkdir(parents=True, exist_ok=True)
+        (paths.cache_dir / "undo.json").write_text(
+            json.dumps({"previous": previous}), encoding="utf-8"
+        )
+    except Exception:
+        pass  # journaling must never block the mutation itself
+
+
+def undo_journal_path(paths: WorkspacePaths) -> Path:
+    return paths.cache_dir / "undo.json"
+
+
+def apply_undo(paths: WorkspacePaths) -> bool:
+    """Restore the journaled manifest text atomically. False if none."""
+    journal = undo_journal_path(paths)
+    if not journal.is_file():
+        return False
+    previous = str(json.loads(journal.read_text(encoding="utf-8"))["previous"])
+    target = paths.manifest_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(target.parent), prefix=f".{target.name}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(previous)
+        os.replace(tmp_name, target)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+    journal.unlink(missing_ok=True)
+    return True
+
+
+def sort_tasks(tasks: list[Task]) -> list[Task]:
+    """Priority (high first), then due (earliest first), then numeric ID."""
+    rank = {"high": 0, "normal": 1, "low": 2, None: 3}
+
+    def key(t: Task):
+        from huginn.core.ids import numeric_suffix
+
+        return (
+            rank.get(t.priority, 3),
+            t.due is None,
+            t.due or date.max,
+            numeric_suffix(t.id) or 0,
+        )
+
+    return sorted(tasks, key=key)
+
+
+def filter_tasks(
+    tasks: list[Task],
+    *,
+    alias: str | None = None,
+    mine: bool = False,
+    unassigned: bool = False,
+    overdue: bool = False,
+) -> list[Task]:
+    today = date.today()
+    out = []
+    for t in tasks:
+        if mine and not (alias and t.assignee == alias):
+            continue
+        if unassigned and t.assignee:
+            continue
+        if overdue and not (t.due and t.due < today and t.status != "done"):
+            continue
+        out.append(t)
+    return out
+
+
 def persist(
     paths: WorkspacePaths,
     manifest: Manifest,
@@ -103,6 +189,7 @@ def persist(
     profile: HardwareProfile | None = None,
     matched_alias: str | None = None,
 ) -> ManifestData:
+    _write_undo_journal(paths, manifest)
     manifest.save()
     data = manifest.to_data()
     if profile is None:
