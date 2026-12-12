@@ -52,6 +52,19 @@ def test_fast_add_start_done_list_parity(repo, tmp_path):
         ["done", "2"],
         ["list"],
         ["list", "--all"],
+        ["edit", "2", "--priority", "low"],
+        ["subtask", "add", "1", "step one"],
+        ["subtask", "done", "1", "1"],
+        ["subtask", "list", "1"],
+        ["note", "src/main.py", "hello note"],
+        ["note", "src/main.py"],
+        ["scratch", "--append", "pytest -q"],
+        ["scratch"],
+        ["share", "1"],
+        ["search", "hello"],
+        ["delete", "2", "--yes"],
+        ["undo"],
+        ["archive"],
     ]
     for op in ops:
         fast_out = run(op, repo)

@@ -1201,3 +1201,26 @@ list/status are already fast-pathed at 53-76ms vs ~180ms via Typer.
 
 Verification: gh run view conclusion=success (9 passed / 0 failed);
 local suite unchanged (112 passed).
+
+================================================================================
+Commit: cli: fast edit delete note paths
+--------------------------------------------------------------------------------
+Phase 5.5 (remainder) - fast paths for the remaining everyday commands.
+
+Changes:
+- cli/fastmain.py: Typer-free handlers for edit, delete (--yes only;
+  confirmation prompts delegate), archive, subtask (add/done/list),
+  note (read/write/clear), scratch (read/append; --edit delegates),
+  undo (shared journal), share, and search. Same discipline as the
+  earlier fast paths: well-formed invocations are served identically
+  (byte-parity tested against the Typer path on a twin repo), every
+  miss - prompts, validation failures detected pre-mutation, unknown
+  shapes, uninitialized/conflicted manifests - delegates to Typer.
+  Mutations go through core.persist (journal + atomic save + index
+  refresh), so undo crosses fast/Typer paths transparently.
+- tests/integration/test_fast_cli.py: parity op-sequence extended with
+  edit/subtask/note/scratch/share/search/delete/undo/archive steps
+  compared byte-for-byte against the Typer module on a twin repo.
+
+Verification: pytest 112 passed, ruff clean, mypy clean (92 files);
+CI matrix re-run on push.
