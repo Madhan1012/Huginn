@@ -961,6 +961,24 @@ Verification: affected files pass locally (21 tests); pushed and
 re-watching the matrix - see follow-up docs commit for the verdict.
 
 ================================================================================
+Commit: fix: windows path handling in ci tests
+--------------------------------------------------------------------------------
+Second CI iteration (run 48998101676): Linux + macOS green on all
+Python versions (6/9 jobs); Windows down to one failure:
+
+- test_gh_bridge fake gh (Windows): the test joined PATH with ':'
+  (POSIX separator) - Windows needs os.pathsep (';'), so the fake
+  gh.cmd directory was never actually on PATH. Fixed to
+  os.pathsep.join([fake_bin, original PATH]).
+- Fast-path test console discovery (Windows, previously skipped):
+  setup-python lays scripts under <python>/Scripts/huginn.exe, not
+  next to python.exe. Discovery now checks Scripts/ too, so the
+  fast-cli/fast-status parity + latency tests run on Windows.
+
+Verification: affected tests pass locally (11 tests), ruff clean;
+pushed for the third matrix run - verdict in the next docs commit.
+
+================================================================================
 Commit: docs: readme overhaul and working guide
 --------------------------------------------------------------------------------
 Checkup + documentation (with two stale-string fixes found by the audit).

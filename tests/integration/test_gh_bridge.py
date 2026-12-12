@@ -56,7 +56,9 @@ def test_gh_dry_run_and_create_with_fake_gh(repo, tmp_path, monkeypatch):
             encoding="utf-8",
         )
         script.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{fake_bin}:/usr/bin:/bin")
+    monkeypatch.setenv(
+        "PATH", os.pathsep.join([str(fake_bin), os.environ.get("PATH", "")])
+    )
     monkeypatch.setenv("GH_LOG", str(log))
 
     result = hug(repo, "gh", "sync", "--dry-run")
