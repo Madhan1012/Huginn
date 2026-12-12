@@ -76,10 +76,12 @@ def gh_command(
         cmd = [gh_exe, "issue", "create", "--title", title]
         if task.tags:
             cmd += ["--label", ",".join(task.tags)]
-        body_lines = [f"Huginn task {task.id}", "", f"Status: {task.status}"]
+        body_parts = [f"Huginn task {task.id}", f"Status: {task.status}"]
         if task.file:
-            body_lines.append(f"File: {task.file}")
-        cmd += ["--body", "\n".join(body_lines)]
+            body_parts.append(f"File: {task.file}")
+        # Single-line body: embedded newlines break cmd.exe batch-file
+        # invocation on Windows (gh.cmd shims are parsed line-by-line).
+        cmd += ["--body", " · ".join(body_parts)]
         planned.append(cmd)
         if dry_run:
             continue
