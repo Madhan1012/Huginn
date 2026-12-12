@@ -9,6 +9,11 @@ WRITE = {"X-Huginn-Request": "1"}
 
 @pytest.fixture()
 def client(tmp_path):
+    import subprocess
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "user.email", "t@t.t"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "user.name", "T"], cwd=tmp_path, check=True)
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "main.py").write_text("x = 1\n", encoding="utf-8")
     paths = WorkspacePaths.for_root(tmp_path, "working_tree")

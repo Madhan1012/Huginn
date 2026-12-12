@@ -1,13 +1,15 @@
-"""POST /api/handoff - capture a handoff into the manifest (Milestone 3 commits/pushes)."""
+"""POST /api/handoff - full handoff via the shared git service (3.1).
+
+Push defaults to False from the web UI (explicit body flag to push),
+since a stray click must not publish; the CLI defaults to pushing.
+"""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from huginn.core.models import Handoff
-from huginn.git.repo import current_branch, dirty_files
-from huginn.server.routes.common import get_state, load_manifest, persist
-from huginn.server.routes.state import _handoff_dict
+from huginn.git.handoff import HandoffError, perform_handoff
+from huginn.server.routes.common import get_state
 
 router = APIRouter(tags=["handoff"])
 
@@ -18,20 +20,16 @@ def trigger_handoff(request: Request, body: dict = Body(...)) -> dict:
     target = str(body.get("to", "")).strip()
     if not target:
         raise HTTPException(status_code=422, detail="`to` device is required")
-    manifest = load_manifest(state)
-    data = manifest.to_data()
-    if data.devices and target not in data.devices:
-        raise HTTPException(status_code=404, detail=f"unknown device: {target}")
-    profile, _ = state.resolve_profile()
-    alias = state.matched_alias(data, profile)
-    dirty = dirty_files(state.paths.repo_root) if body.get("include_dirty") else []
-    handoff = Handoff(
-        source_device=alias or profile.hostname,
-        target_device=target,
-        branch=current_branch(state.paths.repo_root) or "",
-        summary=str(body.get("summary", "")),
-        dirty_files=dirty,
-    )
-    manifest.set_handoff(handoff)
-    persist(state, manifest)
-    return {"handoff": _handoff_dict(manifest.to_data().handoff)}
+    try:
+        result = perform_handoff(
+            state.paths,
+            target=target,
+            summary=str(body.get("summary", "")),
+            include_dirty=bool(body.get("include_dirty")),
+            push=bool(body.get("push", False)),
+        )
+    except HandoffError as exc:
+        msg = str(exc)
+        status = 404 if msg.startswith("unknown device") else 502
+        raise HTTPException(status_code=status, detail=msg) from exc
+    return result

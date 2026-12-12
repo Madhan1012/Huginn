@@ -6,15 +6,70 @@ import subprocess
 from pathlib import Path
 
 
-def run_git(root: Path, args: list[str], timeout: float = 2.0) -> str | None:
+def run_git(
+    root: Path,
+    args: list[str],
+    timeout: float = 2.0,
+    env: dict[str, str] | None = None,
+) -> str | None:
+    import os
+
     try:
         result = subprocess.run(
             ["git", "-C", str(root), *args],
             capture_output=True, text=True, timeout=timeout, check=False,
+            env={**os.environ, **env} if env else None,
         )
     except (OSError, subprocess.SubprocessError):
         return None
     return result.stdout if result.returncode == 0 else None
+
+
+def git_ok(
+    root: Path,
+    args: list[str],
+    env: dict[str, str] | None = None,
+    timeout: float = 2.0,
+) -> bool:
+    return run_git(root, args, env=env, timeout=timeout) is not None
+
+
+def git_add(root: Path, paths: list[str]) -> bool:
+    return git_ok(root, ["add", "--", *paths])
+
+
+def git_commit(root: Path, message: str) -> bool:
+    return git_ok(root, ["commit", "-m", message])
+
+
+def git_has_staged_changes(root: Path) -> bool:
+    return run_git(root, ["diff", "--cached", "--quiet"]) is None
+
+
+def git_push(root: Path, refspec: str, set_upstream: bool = False) -> bool:
+    args = ["push"]
+    if set_upstream:
+        args.append("-u")
+    args += ["origin", refspec]
+    return git_ok(root, args, timeout=15.0)
+
+
+def git_pull_rebase(root: Path) -> bool:
+    return git_ok(root, ["pull", "--rebase"], timeout=15.0)
+
+
+def git_checkout(root: Path, branch: str) -> bool:
+    return git_ok(root, ["checkout", branch], timeout=10.0)
+
+
+def git_has_remote(root: Path, name: str = "origin") -> bool:
+    out = run_git(root, ["remote"])
+    return bool(out and name in out.split())
+
+
+def git_upstream(root: Path) -> str | None:
+    out = run_git(root, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
+    return out.strip() if out and out.strip() else None
 
 
 def is_git_repo(root: Path) -> bool:

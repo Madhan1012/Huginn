@@ -23,6 +23,7 @@ from huginn.cli.commands.extras import (
     share_command,
     undo_command,
 )
+from huginn.cli.commands.handoff import handoff_command, resume_command, sync_command
 from huginn.cli.commands.init import init_command
 from huginn.cli.commands.notes import note_command, scratch_command
 from huginn.cli.commands.status import status_command
@@ -69,6 +70,9 @@ app.command("note")(note_command)
 app.command("scratch")(scratch_command)
 app.command("doctor")(doctor_command)
 app.command("ui")(ui_command)
+app.command("handoff")(handoff_command)
+app.command("resume")(resume_command)
+app.command("sync")(sync_command)
 app.command("edit")(edit_command)
 app.command("delete")(delete_command)
 app.command("archive")(archive_command)

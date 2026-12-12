@@ -535,6 +535,39 @@ Changes:
 Verification: pytest 73 passed, ruff clean, mypy clean (64 files).
 
 ================================================================================
+Commit: git: handoff resume sync
+--------------------------------------------------------------------------------
+Milestone 3.1 - Multi-device handoff & resume (FR-3), working-tree mode.
+
+Changes:
+- git/repo.py: extended wrapper (env-aware run_git, git_ok with timeout
+  passthrough, add/commit/staged-check, push/pull --rebase/checkout with
+  longer timeouts, remote/upstream probes). Never raises.
+- git/handoff.py: shared service used by CLI and server.
+  perform_handoff: validate target device, capture branch (+ dirty list
+  with --include-dirty) into [handoff], save, `git add .tasks
+  .tasks.assets`, commit "huginn: handoff to <device>", push (with
+  -u fallback), refresh index; clean HandoffError on every failure
+  path (not a repo, unknown device, commit/push failure).
+  perform_resume: dirty-tree guard, pull --rebase, safe handoff-branch
+  checkout (refuses on dirty tree), full index rebuild.
+  perform_sync: dirty guard, pull --rebase + push (upstream-aware).
+  Shadow mode dispatches to git/shadow.py (stub here, real engine next
+  commit).
+- cli/commands/handoff.py: huginn handoff --to <device> [-m summary]
+  [--no-push] [--include-dirty], resume
+  [--no-pull] [--no-checkout] (prints handoff + next runnable tasks),
+  sync. Registered in app.py. All failures are clean `error:` exits.
+- server/routes/handoff.py: POST /api/handoff now calls the shared
+  service (push=false by default from the web; set "push": true to
+  publish) - 404 unknown device / 502 git failures.
+- tests/integration/test_handoff.py: two-clone + bare-origin tests -
+  handoff commits+pushes (remote log verified), second clone resume
+  shows handoff + next task, unknown device, --no-push, sync.
+
+Verification: pytest 77 passed, ruff clean, mypy clean (68 files).
+
+================================================================================
 Commit: server: fastapi loopback api
 --------------------------------------------------------------------------------
 Milestone 2.1 - FastAPI loopback server & REST API (FR-4/5/6).
