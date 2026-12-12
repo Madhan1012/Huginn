@@ -125,7 +125,7 @@ Implemented: Phases 1–4 (core engine & CLI, Web Studio backend + React fronten
 Known gaps, tracked honestly:
 
 - Warm `status` ≈ 53 ms median (fast path) vs the aspirational <50 ms target — within noise, improved from ~180 ms via Typer.
-- The CI matrix is defined but its first live run happens on the next push.
+- CI is green across Linux/macOS/Windows × Python 3.11–3.13 (9/9 jobs).
 - Further startup work for `add`/`done` (Phase 5.5 in `docs/PLAN.txt`).
 
 See `docs/PLAN.txt` for the full plan and `docs/REPORT.txt` for the per-commit implementation record.
