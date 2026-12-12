@@ -1256,3 +1256,38 @@ Release documentation for v0.1.0 (tag cut from this commit after push).
 - docs/REPORT.txt: this entry.
 
 Verification: markdown sanity (fences/links), suite unaffected.
+
+================================================================================
+Commit: docs: replan remaining work by phase
+--------------------------------------------------------------------------------
+Planning only - no code changes. docs/PLAN.txt rewritten to contain
+ONLY remaining work (completed Milestones 1-5 removed; history lives
+in this report + git log), structured as:
+- Phase 6 Correctness: shadow binary-asset corruption (bytes helper),
+  shadow merge single-parent breaking pushes (both parents), handoff
+  git-add of nonexistent .tasks.assets on fresh clones, tasks_index
+  priority/due/assignee columns for fast-path parity, fastmain global
+  config device + built-in/user alias mapping, merge-driver recurrence
+  crash + lost status on additions, worktree info/exclude via common dir.
+- Phase 7 Performance: fastmain-vs-argparse decision spike (gate:
+  delete ~700 lines only if parity+latency proven), init detect_stack
+  respects .gitignore, TUI reads SQLite files table, watcher
+  asyncio.to_thread + built-in debounce, manifest snapshot caching
+  (kill O(N^2) archive), single hardware probe on handoff.
+- Phase 8 Multi-machine: handoff --wip (WIP ref + resume --wip),
+  max-VRAM/multi-GPU + gpu_count, Apple Silicon unified-memory VRAM,
+  headless detection for macOS/Windows SSH + cached is_ssh re-derivation,
+  non-origin remote resolution, nested .gitignore scanning, runnable
+  tasks (`cmd` field + `huginn run` with predicate gate).
+- Phase 9 UI redesign (planned, NOT implemented): Obsidian-like light
+  theme (paper palette, hairline borders, purple accent, CSS vars),
+  VS Code/GitHub-style collapsible folder+file tree in the sidebar,
+  ribbon + tab bar + 320px inspector layout, frontend-only changes.
+- Phase 10 Polish: stale Phase-1 descriptions (pyproject/app help),
+  SSE reconnect on scope toggle (ref/stable effect), multi-level undo
+  stack + index refresh on undo.
+
+Verification: docs only; plan structure grep-checked (Phases 6-10,
+274 lines); suite unaffected (112 passed at previous commit).
+docs/PLAN.txt itself remains gitignored per repo policy - this tracked
+report entry is the committed record of the replan.
