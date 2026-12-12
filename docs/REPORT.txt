@@ -1223,4 +1223,36 @@ Changes:
   compared byte-for-byte against the Typer module on a twin repo.
 
 Verification: pytest 112 passed, ruff clean, mypy clean (92 files);
-CI matrix re-run on push.
+CI matrix re-run on push. (That push's run 49001183554: success.)
+
+================================================================================
+Commit: docs: condense working guide
+--------------------------------------------------------------------------------
+Documentation consolidation (no code changes).
+
+- WORKING.md rewritten concisely (584 -> ~220 lines): same depth on
+  storage formats, engine, CLI/fast-path dispatch, git/handoff/shadow/
+  merge-driver, web security + endpoints, watcher/SSE, frontend/TUI,
+  lifecycle extras, measured performance, testing, known limits - with
+  duplication against README trimmed.
+- README.md status section updated: Phases 1-5 complete, CI green 9/9,
+  single known latency gap (~53ms warm status vs <50ms aspirational).
+
+Verification: docs only; suite untouched (112 passed at previous commit).
+
+================================================================================
+Commit: docs: add changelog and release notes
+--------------------------------------------------------------------------------
+Release documentation for v0.1.0 (tag cut from this commit after push).
+
+- CHANGELOG.md (new): Keep-a-Changelog format, [0.1.0] section grouping
+  the full Phases 1-5 surface (core, studio, TUI, handoff/shadow,
+  collaboration, lifecycle/config, short UX, fast paths, CI) with known
+  limitations and compare/tag links.
+- .github/releases/v0.1.0.md (new): GitHub release body - highlights,
+  install commands (pip wheel + clone/conda), attached-artifact note,
+  platform/Python support, known limitations, links to CHANGELOG and
+  WORKING.md.
+- docs/REPORT.txt: this entry.
+
+Verification: markdown sanity (fences/links), suite unaffected.
