@@ -899,6 +899,40 @@ Phase 5 partial status: 5.1 + 5.2 complete (commits above); 5.3-5.5
 remain planned and untouched.
 
 ================================================================================
+Commit: cli: fast add done list paths
+--------------------------------------------------------------------------------
+Phase 5.5 (first half) - fast paths for the remaining hot commands.
+
+Changes:
+- core/persist.py (new, Typer-free): the mutation core shared by Typer
+  and fastmain - undo journal write/apply, profile/alias resolution
+  from device_cache, task_dict serialization, TASK_TEMPLATES, and
+  persist_manifest (journal + atomic save + best-effort index refresh).
+  cli/commands/common.py delegates to it (cached_profile/persist/
+  journal helpers kept as compatible wrappers); tasks.py imports
+  TASK_TEMPLATES from core. Behavior unchanged (suite green).
+- cli/fastmain.py: fast handlers for `add` (all options incl.
+  --template/--every/--subtask, template merging identical to Typer),
+  `start`/`done` (short IDs, recurrence respawn), and `list`
+  (--all/--mine/--unassigned/--overdue/--json, identical rendering).
+  Delegation discipline: prompts (missing title/ID), unknown options,
+  validation failures detected pre-mutation, uninitialized/conflicted
+  manifests, and any surprise all fall through to Typer - once mutation
+  starts, the fast handler commits (refresh is best-effort as before).
+  The undo journal is shared, so undo works across both paths.
+- tests/integration/test_fast_cli.py: byte-parity twin-repo comparison
+  (fast console vs Typer module) across add/add/start/done/list --
+  all/--json shapes, invalid-priority clean error via delegation,
+  cross-path undo both directions, latency median assertion.
+
+Measured in hug env (warm, subprocess medians): add 73ms fast vs 192ms
+Typer (2.6x), list 76ms vs 188ms (2.5x), status --brief 58ms vs 188ms
+(3.3x). Remaining Typer-only hot surface: edit/delete/transitions via
+other commands - candidates for a later 5.5 remainder if warranted.
+
+Verification: pytest 112 passed, ruff clean, mypy clean (92 files).
+
+================================================================================
 Commit: docs: readme overhaul and working guide
 --------------------------------------------------------------------------------
 Checkup + documentation (with two stale-string fixes found by the audit).

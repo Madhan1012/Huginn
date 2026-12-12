@@ -18,19 +18,11 @@ from huginn.cli.commands.common import (
 )
 from huginn.core.ids import resolve_task_id
 from huginn.core.manifest import ManifestValidationError
+from huginn.core.persist import TASK_TEMPLATES as TEMPLATES
 from huginn.core.predicates import runnable_here
 
 TagOption = typer.Option([], "--tag", help="Tag (repeatable).")
 SubtaskOption = typer.Option([], "--subtask", help="Subtask title (repeatable).")
-
-TEMPLATES: dict[str, dict] = {
-    "bug": {"tags": ["bug"], "priority": "high",
-            "subtasks": ["reproduce", "fix", "test"]},
-    "feature": {"tags": ["feature"], "priority": None,
-                "subtasks": ["design", "implement", "test"]},
-    "research": {"tags": ["research"], "priority": None,
-                 "subtasks": ["gather sources", "summarize"]},
-}
 
 
 def _task_dict(task) -> dict:

@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -15,10 +13,11 @@ from huginn.core.config import WorkspacePaths
 from huginn.core.conflicts import ManifestConflictError
 from huginn.core.fast_status import FastView, filter_tasks, sort_tasks  # noqa: F401
 from huginn.core.models import ManifestData
+from huginn.core.persist import apply_undo, persist_manifest, undo_journal_path  # noqa: F401
+from huginn.core.persist import cached_profile as _core_cached_profile
+from huginn.core.persist import write_undo_journal as _write_journal
 from huginn.hardware.matcher import match_device
 from huginn.hardware.probe import HardwareProfile, probe_hardware
-from huginn.storage import db as storage_db
-from huginn.storage.scanner import refresh_index, refresh_tasks_only
 
 if TYPE_CHECKING:
     from huginn.core.manifest import Manifest
@@ -68,23 +67,7 @@ def cached_profile(
     paths: WorkspacePaths,
 ) -> tuple[HardwareProfile | None, str | None]:
     """(profile, matched_alias) from device_cache, else (None, None). No probing."""
-    if not paths.db_path.is_file():
-        return None, None
-    conn = storage_db.connect(paths.db_path)
-    try:
-        # Read-only fast path: never run schema DDL/writes on hot commands.
-        has_table = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='device_cache'"
-        ).fetchone()
-        loaded = storage_db.load_device_cache(conn) if has_table else None
-    except Exception:
-        return None, None
-    finally:
-        conn.close()
-    if loaded is None:
-        return None, None
-    profile, alias, _probed_at = loaded
-    return profile, alias
+    return _core_cached_profile(paths)
 
 
 def current_profile(
@@ -99,48 +82,7 @@ def current_profile(
 
 
 def _write_undo_journal(paths: WorkspacePaths, manifest: Manifest) -> None:
-    """Snapshot the pre-mutation manifest text for `huginn undo`."""
-    try:
-        if not manifest.path.is_file():
-            return
-        previous = manifest.path.read_text(encoding="utf-8")
-        if previous == manifest.render():
-            return
-        paths.cache_dir.mkdir(parents=True, exist_ok=True)
-        (paths.cache_dir / "undo.json").write_text(
-            json.dumps({"previous": previous}), encoding="utf-8"
-        )
-    except Exception:
-        pass  # journaling must never block the mutation itself
-
-
-def undo_journal_path(paths: WorkspacePaths) -> Path:
-    return paths.cache_dir / "undo.json"
-
-
-def apply_undo(paths: WorkspacePaths) -> bool:
-    """Restore the journaled manifest text atomically. False if none."""
-    journal = undo_journal_path(paths)
-    if not journal.is_file():
-        return False
-    previous = str(json.loads(journal.read_text(encoding="utf-8"))["previous"])
-    target = paths.manifest_path
-    target.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(
-        dir=str(target.parent), prefix=f".{target.name}.", suffix=".tmp"
-    )
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(previous)
-        os.replace(tmp_name, target)
-    except BaseException:
-        try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
-        raise
-    journal.unlink(missing_ok=True)
-    return True
+    _write_journal(paths, manifest)
 
 
 def persist(
@@ -151,28 +93,13 @@ def persist(
     profile: HardwareProfile | None = None,
     matched_alias: str | None = None,
 ) -> ManifestData:
-    _write_undo_journal(paths, manifest)
-    manifest.save()
-    data = manifest.to_data()
     if profile is None:
         profile, matched_alias = cached_profile(paths)
-    devices = data.devices
     if matched_alias is None and profile is not None:
-        matched_alias = match_device(profile, devices) or state.device
-    try:
-        if paths.db_path.is_file():
-            refresh_tasks_only(
-                paths, data, profile=profile,
-                matched_alias=matched_alias, devices=devices,
-            )
-        else:
-            refresh_index(
-                paths, data, profile=profile,
-                matched_alias=matched_alias, devices=devices,
-            )
-    except Exception:
-        pass  # index is a cache; manifest write already succeeded
-    return data
+        matched_alias = match_device(profile, manifest.to_data().devices) or state.device
+    return persist_manifest(
+        paths, manifest, profile=profile, matched_alias=matched_alias
+    )
 
 
 def load_fast_view(paths: WorkspacePaths, state: CliState) -> FastView | None:
