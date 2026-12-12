@@ -22,8 +22,8 @@ server = ["fastapi>=0.110", "uvicorn>=0.29", "watchfiles>=0.21", "python-multipa
 tui = ["textual>=0.60"]
 
 [project.scripts]
-huginn = "huginn.cli.app:main"
-hug = "huginn.cli.app:main"
+huginn = "huginn.cli.fastmain:main"
+hug = "huginn.cli.fastmain:main"
 
 [dependency-groups]
 dev = [

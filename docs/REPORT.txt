@@ -846,6 +846,39 @@ Verification: pytest (server 13 passed), node --check on app.js,
 ruff clean, mypy clean.
 
 ================================================================================
+Commit: cli: fast status path
+--------------------------------------------------------------------------------
+Phase 5.2 - CLI latency fast path (attacks the documented NFR-1 gap).
+
+Changes:
+- core/fast_status.py: FastView/load_fast_view/sort_tasks/filter_tasks
+  moved out of cli/commands/common.py (which required Typer) into a
+  Typer-free core module; common.py re-exports them (noqa-marked) so
+  existing callers are unchanged. load_fast_view now takes a plain
+  device_override string instead of CliState.
+- cli/fastmain.py: new console entry point (`huginn`/`hug` scripts in
+  pyproject now target huginn.cli.fastmain:main). It serves warm-cache
+  `status` (brief/full/--json, --all) and --version without importing
+  Typer at all: SQLite fast view, branch read directly from .git/HEAD
+  (git subprocess only for detached HEAD), identical rendering to the
+  Typer command. Every miss - stale fingerprint, uninitialized repo,
+  --mine/--unassigned/--overdue filters, unknown shapes, all other
+  commands - delegates to the unchanged Typer app in huginn.cli.app,
+  so behavior is identical, just faster when the fast path hits.
+- tests/integration/test_fast_status.py: subprocess console-script
+  parity (brief/full/--all/--json byte-identical to Typer output),
+  stale-fingerprint fallback shows external edits, --version, and a
+  latency test (fast median must beat Typer median; <150ms bound for
+  shared CI hardware).
+
+Measured in hug env (subprocess, warm cache): fast status --brief
+median 53ms (min 51) vs Typer invocation 172ms; --version 22ms.
+Process was caught by ruff --fix removing the common.py re-exports
+(restored with noqa) - full suite green afterwards.
+
+Verification: pytest 108 passed, ruff clean, mypy clean (90 files).
+
+================================================================================
 Commit: chore: ci matrix and release checks
 --------------------------------------------------------------------------------
 Milestone 3.5 - Cross-platform hardening & release readiness (CI half;
