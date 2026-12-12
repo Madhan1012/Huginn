@@ -24,6 +24,7 @@ from huginn.cli.commands.tasks import (
     list_command,
     start_command,
 )
+from huginn.cli.commands.ui import ui_command
 
 app = typer.Typer(
     name="huginn",
@@ -56,6 +57,7 @@ app.command("status")(status_command)
 app.command("note")(note_command)
 app.command("scratch")(scratch_command)
 app.command("doctor")(doctor_command)
+app.command("ui")(ui_command)
 
 
 def main() -> None:

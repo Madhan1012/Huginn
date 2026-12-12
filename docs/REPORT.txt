@@ -472,6 +472,32 @@ backend or CLI paths.
 Verification: pytest 64 passed, ruff clean, mypy clean, JS syntax ok.
 
 ================================================================================
+Commit: cli: ui command
+--------------------------------------------------------------------------------
+Milestone 2.4 - Static bundling verification & huginn ui command (NFR-3).
+
+Changes:
+- cli/commands/ui.py: `huginn ui [--port <n>] [--no-open]` - lazy-imports
+  FastAPI/Uvicorn inside the handler only, binds 127.0.0.1, auto-selects
+  a free port when the preferred 7474 is busy (find_free_port), opens the
+  browser after 0.6s unless --no-open, and falls back to the TUI entry
+  point on SSH/headless (real TUI lands in Milestone 3.4; until then a
+  clear message). With --no-open in headless it warns that loopback is
+  unreachable remotely and points at `huginn tui`.
+- cli/app.py: registers `ui`.
+- cli/commands/init.py: post-init hint now points at `huginn ui`
+  (Studio exists) / `huginn tui` (headless).
+- Packaging: web/static assets live inside the wheel package
+  (src/huginn/web/static), hatchling packages src/huginn wholesale -
+  verified by the subprocess test running the installed module.
+- tests/integration/test_ui_command.py: find_free_port preference +
+  fallback; end-to-end subprocess test launches real `huginn ui
+  --no-open`, polls /api/state, POSTs /api/init over HTTP with the CSRF
+  header, asserts .tasks created, then terminates the server.
+
+Verification: pytest 66 passed, ruff clean, mypy clean (62 files).
+
+================================================================================
 Commit: server: fastapi loopback api
 --------------------------------------------------------------------------------
 Milestone 2.1 - FastAPI loopback server & REST API (FR-4/5/6).

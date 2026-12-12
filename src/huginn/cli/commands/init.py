@@ -136,6 +136,6 @@ def init_command(
     typer.echo(f"cache: {paths.db_path} (__tasks__/ excluded from git: {excluded})")
     if not no_ui:
         if profile.is_headless or profile.is_ssh:
-            typer.echo("headless/SSH detected: TUI arrives in Milestone 3 (`huginn ui` fallback).")
+            typer.echo("headless/SSH detected: run `huginn tui` for the terminal UI.")
         else:
-            typer.echo("Web Studio arrives in Milestone 2 (`huginn ui`); CLI is fully usable now.")
+            typer.echo("Open the Web Studio anytime with `huginn ui`.")
