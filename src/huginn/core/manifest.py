@@ -345,6 +345,29 @@ class Manifest:
     def set_task_status(self, task_id: str, status: str) -> Task:
         return self.update_task(task_id, status=status)
 
+    def delete_task(self, task_id: str) -> Task:
+        for raw in self._raw_tasks():
+            if str(raw.get("id")) == task_id:
+                task = self.get_task(task_id)
+                aot = self._tasks_aot()
+                # tomlkit AoT supports remove() by element in recent versions;
+                # fall back to body manipulation via the underlying list.
+                try:
+                    aot.remove(raw)  # type: ignore[attr-defined]
+                except Exception:
+                    body = aot.body  # type: ignore[attr-defined]
+                    for i, item in enumerate(body):
+                        if item is raw or dict(item) == dict(raw):
+                            del body[i]
+                            break
+                return task  # type: ignore[return-value]
+        raise ManifestValidationError(f"no such task: {task_id}")
+
+    def set_project_name(self, name: str) -> None:
+        if not name.strip():
+            raise ManifestValidationError("project name must not be empty")
+        self._doc["project"]["name"] = name
+
     def upsert_device(
         self,
         alias: str,

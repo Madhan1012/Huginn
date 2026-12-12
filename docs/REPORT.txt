@@ -409,3 +409,36 @@ Placement in docs/PLAN.txt:
 Verification: docs/PLAN.txt structure checked (Milestones 1-4,
 workstreams 1.1-4.4, 863 lines); no code or test changes, test suite
 unaffected (52 passed at previous commit).
+
+================================================================================
+Commit: server: fastapi loopback api
+--------------------------------------------------------------------------------
+Milestone 2.1 - FastAPI loopback server & REST API (FR-4/5/6).
+
+Changes:
+- server/app.py: create_app(paths) factory; loopback-only guard (Host
+  allowlist, Origin must match Host, mutating requests require
+  X-Huginn-Request: 1 CSRF header — external sites cannot set custom
+  headers without a CORS preflight, which is never approved).
+- server/state.py: HuginnState (paths, self-write hash+timestamp loop
+  guard, cached hardware profile/matched alias, runnable map).
+- server/routes/: state (GET /api/state full snapshot; POST /api/init
+  onboarding apply: create/update manifest, device upsert, exclude,
+  full index scan, device_cache), tasks (GET with scope/tag filters,
+  POST, PATCH, DELETE), files (GET tree w/ dirty+badges, PUT note),
+  doc (GET/PUT), scratchpads (GET/PUT/DELETE, shared protected),
+  assets (POST multipart upload -> content-hash filename in
+  .tasks.assets/, GET via traversal-safe resolution), handoff
+  (POST capture into [handoff]; commit/push lands in Milestone 3.1).
+- Core: Manifest.delete_task() and set_project_name() added (REST
+  DELETE / rename support; CLI wrappers come in 2.5).
+- pyproject/uv.lock/requirements.txt: httpx dev dep (TestClient);
+  requirements regenerated with server+tui extras (42 pins).
+- tests/server/test_api.py: init/state flow, task CRUD+filtERS,
+  doc/scratchpad/file-note endpoints, asset upload/serve/traversal,
+  Host/Origin/CSRF guards, handoff endpoint. test_packaging adjusted:
+  in-process sys.modules assertions removed (polluted by server tests);
+  subprocess cold-start guard remains authoritative.
+
+Verification: pytest 58 passed (6 new server tests), ruff clean,
+mypy src tests clean (55 files).
