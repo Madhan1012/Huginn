@@ -754,6 +754,27 @@ Changes:
 Verification: pytest 100 passed, ruff clean, mypy clean (85 files).
 
 ================================================================================
+Commit: cli: optional gh bridge
+--------------------------------------------------------------------------------
+Milestone 4.4 - OPTIONAL GitHub bridge (non-core, off by default).
+
+Changes:
+- cli/commands/gh_bridge.py: `huginn gh sync [--dry-run]` mirrors open
+  tasks to GitHub Issues via the `gh` CLI: titles are prefixed with the
+  stable task ID (`[tsk-01] title`), tags become labels, and a search
+  (`gh issue list --search ... --json title`) skips tasks already on
+  GitHub. Failures are collected per task, never fatal to the batch.
+  --dry-run prints the exact planned gh commands and executes nothing.
+- Offline invariant preserved: when `gh` is absent the command reports
+  "skipped" and exits 0; no core workflow depends on it, and the full
+  suite passes with PATH emptied of gh (tested).
+- tests/integration/test_gh_bridge.py: absent-gh skip (exit 0, PATH
+  stripped), dry-run executes nothing, and a fake `gh` shell script on
+  PATH verifies dedupe search + issue creation calls.
+
+Verification: pytest 102 passed, ruff clean, mypy clean (87 files).
+
+================================================================================
 Commit: chore: ci matrix and release checks
 --------------------------------------------------------------------------------
 Milestone 3.5 - Cross-platform hardening & release readiness (CI half;
