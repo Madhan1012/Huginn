@@ -17,9 +17,13 @@ import typer
 from huginn.cli.commands.common import emit, load_manifest, resolve_paths, state_from_ctx
 
 
-def _gh(*args: str) -> subprocess.CompletedProcess:
+def _gh(exe: str, *args: str) -> subprocess.CompletedProcess:
+    # Invoke the exact path shutil.which resolved: on Windows, letting
+    # CreateProcess re-search PATH for "gh" prefers any gh.exe over a
+    # gh.cmd shim earlier in PATH, which would run a different binary
+    # than the one discovery found.
     return subprocess.run(
-        ["gh", *args], capture_output=True, text=True, timeout=30, check=False
+        [exe, *args], capture_output=True, text=True, timeout=30, check=False
     )
 
 
@@ -38,7 +42,8 @@ def gh_command(
     data = load_manifest(paths).to_data()
     open_tasks = [t for t in data.tasks if t.status != "done"]
 
-    if shutil.which("gh") is None:
+    gh_exe = shutil.which("gh")
+    if gh_exe is None:
         emit(
             state,
             {"skipped": True, "reason": "gh not found", "tasks": len(open_tasks)},
@@ -54,6 +59,7 @@ def gh_command(
         title = f"[{task.id}] {task.title}"
         if not dry_run:
             search = _gh(
+                gh_exe,
                 "issue", "list", "--search", title.replace("[", "").replace("]", ""),
                 "--json", "title", "--limit", "50",
             )
@@ -67,7 +73,7 @@ def gh_command(
             if title in existing_titles:
                 skipped_existing.append(task.id)
                 continue
-        cmd = ["gh", "issue", "create", "--title", title]
+        cmd = [gh_exe, "issue", "create", "--title", title]
         if task.tags:
             cmd += ["--label", ",".join(task.tags)]
         body_lines = [f"Huginn task {task.id}", "", f"Status: {task.status}"]

@@ -69,7 +69,15 @@ def collect_entries(
                     is_dir = entry.is_dir(follow_symlinks=False)
                     stat = entry.stat(follow_symlinks=False)
                 except OSError:
-                    continue
+                    # Transient Windows file locks (AV/indexer scanning a
+                    # just-created file) can fail a stat mid-enumeration;
+                    # one short retry rescues almost all of these.
+                    try:
+                        time.sleep(0.01)
+                        is_dir = entry.is_dir(follow_symlinks=False)
+                        stat = entry.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
                 if entry.name in ALWAYS_SKIP and not prefix:
                     continue
                 if _is_ignored(spec, rel, is_dir):

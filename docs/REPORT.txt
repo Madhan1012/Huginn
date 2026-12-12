@@ -979,6 +979,28 @@ Verification: affected tests pass locally (11 tests), ruff clean;
 pushed for the third matrix run - verdict in the next docs commit.
 
 ================================================================================
+Commit: fix: gh resolution and scanner stat retry on windows
+--------------------------------------------------------------------------------
+Third CI iteration (run 48998521668): Linux/macOS green (6/9), Windows
+111 passed with two remaining failures:
+
+1. gh bridge executed the REAL gh.exe instead of the fake gh.cmd shim:
+   discovery (shutil.which) found the shim, but subprocess CreateProcess
+   re-searches PATH preferring .exe over .cmd, so the runner's real GitHub
+   CLI ran and demanded GH_TOKEN. Product fix: the bridge now resolves
+   `gh` once via shutil.which and invokes that exact path for both the
+   dedupe search and issue creation (also more correct behavior generally:
+   discovery and execution can never disagree).
+2. test_incremental_scan_respects_gitignore (windows py3.13 only, flaky):
+   one scan missed an entry (added=2 vs 3). Likely transient Windows file
+   locks (AV/indexer) failing DirEntry.stat mid-enumeration, which the
+   scanner silently skipped. Product fix: collect_entries retries a
+   failed stat once after 10ms before skipping the entry.
+
+Verification: affected tests pass locally (5 tests), ruff/mypy clean;
+fourth matrix run pushed - verdict in the next docs commit.
+
+================================================================================
 Commit: docs: readme overhaul and working guide
 --------------------------------------------------------------------------------
 Checkup + documentation (with two stale-string fixes found by the audit).
