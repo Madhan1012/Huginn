@@ -693,6 +693,34 @@ Changes:
 Verification: pytest 92 passed, ruff clean, mypy clean (78 files).
 
 ================================================================================
+Commit: cli: backup restore config
+--------------------------------------------------------------------------------
+Milestone 4.2 - Safety & global configuration.
+
+Changes:
+- core/user_config.py: XDG config (~/.config/huginn/config.toml,
+  %APPDATA% on Windows) via tomllib/tomlkit; get/set/list primitives,
+  [aliases] table, and expand_alias() which finds the subcommand token
+  after any global options (`huginn --repo X standup` works; cycle-safe).
+- cli config list|get|set|alias: flat key/value plus alias.<name> rows;
+  alias targets may contain flags (`config alias standup status
+  --brief`) via allow_extra_args registration in app.py.
+- app.py: main() expands user aliases in sys.argv before Typer sees
+  them; root callback falls back to config `device` when --device is
+  absent (precedence: flag > HUGINN_DEVICE/env > detection > config).
+- cli backup/restore: timestamped snapshots (__tasks__/backups/
+  YYYYMMDD-HHMMSS[-n]/) containing .tasks bytes, .tasks.assets tree,
+  and meta.json (created_at, manifest SHA-256, storage mode); restore
+  latest|name copies back manifest+assets and rebuilds the index.
+- tests/integration/test_config_backup.py: config set/get/list +
+  device-default honored by status --json, alias expansion unit cases
+  (incl. global-flag offset and cycles), end-to-end alias via a real
+  subprocess (main() path), backup/restore byte-exact round-trip
+  including assets, missing-snapshot clean error.
+
+Verification: pytest 96 passed, ruff clean, mypy clean (82 files).
+
+================================================================================
 Commit: chore: ci matrix and release checks
 --------------------------------------------------------------------------------
 Milestone 3.5 - Cross-platform hardening & release readiness (CI half;

@@ -13,6 +13,7 @@ from typing import Annotated
 import typer
 
 from huginn import __version__
+from huginn.cli.commands.backup import backup_command, restore_command
 from huginn.cli.commands.collab import (
     activity_command,
     assign_command,
@@ -24,6 +25,7 @@ from huginn.cli.commands.collab import (
     report_command,
 )
 from huginn.cli.commands.common import CliState
+from huginn.cli.commands.config_cmd import config_command
 from huginn.cli.commands.doctor import doctor_command
 from huginn.cli.commands.extras import (
     export_command,
@@ -69,6 +71,10 @@ def _root(
     if version:
         typer.echo(f"huginn {__version__}")
         raise typer.Exit()
+    if device is None:
+        from huginn.core.user_config import get_config
+
+        device = get_config("device")
     ctx.obj = CliState(repo=repo, device=device, json=json_output)
 
 
@@ -104,6 +110,12 @@ app.command("comments")(comments_command)
 app.command("activity")(activity_command)
 app.command("report")(report_command)
 app.command("hook")(hook_command)
+app.command(
+    "config",
+    context_settings={"allow_extra_args": True, "ignore_unknown_options": True},
+)(config_command)
+app.command("backup")(backup_command)
+app.command("restore")(restore_command)
 # Built-in verb aliases (Milestone 2.5; user aliases arrive with global
 # config in Milestone 4.2).
 app.command("st")(status_command)
@@ -114,6 +126,17 @@ app.command("did")(done_command)
 
 
 def main() -> None:
+    # Expand user-defined verb aliases (Milestone 4.2) before Typer sees argv.
+    import sys
+
+    try:
+        from huginn.core.user_config import expand_alias
+
+        expanded = expand_alias(sys.argv[1:])
+        if expanded != sys.argv[1:]:
+            sys.argv = [sys.argv[0], *expanded]
+    except Exception:
+        pass
     app()
 
 
