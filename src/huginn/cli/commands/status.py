@@ -151,5 +151,14 @@ def status_command(
     )
     for t in visible:
         marker = " " if t.status == "done" else "*"
-        lines.append(f" {marker} {t.id} [{t.status}] {t.device} {t.title}")
+        age = ""
+        if t.status == "in_progress" and t.updated_at is not None:
+            from datetime import UTC, datetime
+
+            try:
+                days = (datetime.now(UTC) - t.updated_at).days
+                age = f" ({days}d)"
+            except TypeError:
+                age = ""
+        lines.append(f" {marker} {t.id} [{t.status}] {t.device} {t.title}{age}")
     typer.echo("\n".join(lines))

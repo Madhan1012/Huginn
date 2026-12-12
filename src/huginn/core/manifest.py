@@ -17,6 +17,7 @@ import tomlkit
 from huginn.core.conflicts import ManifestConflictError, scan_text
 from huginn.core.ids import next_task_id
 from huginn.core.models import (
+    RECURRENCES,
     SCHEMA_VERSION,
     TASK_PRIORITIES,
     TASK_STATUSES,
@@ -25,6 +26,7 @@ from huginn.core.models import (
     Handoff,
     ManifestData,
     Project,
+    Subtask,
     Task,
 )
 
@@ -37,6 +39,27 @@ class ManifestValidationError(ValueError):
 
 def _now() -> datetime:
     return datetime.now(UTC).replace(microsecond=0)
+
+
+def _advance_due(due: date | None, recurrence: str) -> date | None:
+    if due is None:
+        return None
+    if recurrence == "day":
+        from datetime import timedelta
+
+        return due + timedelta(days=1)
+    if recurrence == "week":
+        from datetime import timedelta
+
+        return due + timedelta(weeks=1)
+    # month: same day next month, clamped to the target month's length.
+    import calendar
+
+    month = due.month + 1
+    year = due.year + (month - 1) // 12
+    month = (month - 1) % 12 + 1
+    day = min(due.day, calendar.monthrange(year, month)[1])
+    return date(year, month, day)
 
 
 def normalize_note_path(path: str) -> str:
@@ -259,6 +282,14 @@ class Manifest:
                         )
                         for c in (raw.get("comments") or [])
                     ],
+                    subtasks=[
+                        Subtask(title=str(s.get("title", "")), done=bool(s.get("done", False)))
+                        for s in (raw.get("subtasks") or [])
+                    ],
+                    recurrence=(str(raw["recurrence"]) if raw.get("recurrence") else None),
+                    recurrence_of=(
+                        str(raw["recurrence_of"]) if raw.get("recurrence_of") else None
+                    ),
                     created_at=raw.get("created_at"),
                     updated_at=raw.get("updated_at"),
                 )
@@ -326,6 +357,9 @@ class Manifest:
         assignee: str | None = None,
         priority: str | None = None,
         due: date | str | None = None,
+        recurrence: str | None = None,
+        subtasks: list[str] | None = None,
+        recurrence_of: str | None = None,
         created_at: datetime | None = None,
     ) -> Task:
         if not title.strip():
@@ -354,6 +388,22 @@ class Manifest:
         if due is not None:
             due_date = date.fromisoformat(str(due)) if isinstance(due, str) else due
             table.add("due", due_date)
+        if recurrence is not None:
+            if recurrence not in RECURRENCES:
+                raise ManifestValidationError(
+                    f"recurrence must be one of {RECURRENCES}, got {recurrence!r}"
+                )
+            table.add("recurrence", recurrence)
+        if recurrence_of:
+            table.add("recurrence_of", recurrence_of)
+        if subtasks:
+            subs = tomlkit.aot()
+            for sub_title in subtasks:
+                sub = tomlkit.table()
+                sub.add("title", sub_title)
+                sub.add("done", False)
+                subs.append(sub)
+            table.add("subtasks", subs)
         table.add("created_at", now)
         table.add("updated_at", now)
         aot = self._tasks_aot(create=True)
@@ -438,6 +488,61 @@ class Manifest:
                 assert task is not None
                 return task.comments[-1]
         raise ManifestValidationError(f"no such task: {task_id}")
+
+    def _raw_task(self, task_id: str):
+        for raw in self._raw_tasks():
+            if str(raw.get("id")) == task_id:
+                return raw
+        raise ManifestValidationError(f"no such task: {task_id}")
+
+    def add_subtask(self, task_id: str, title: str) -> Subtask:
+        if not title.strip():
+            raise ManifestValidationError("subtask title must not be empty")
+        raw = self._raw_task(task_id)
+        subs = raw.get("subtasks")
+        if subs is None:
+            subs = tomlkit.aot()
+            raw["subtasks"] = subs
+        table = tomlkit.table()
+        table.add("title", title)
+        table.add("done", False)
+        subs.append(table)
+        task = self.get_task(task_id)
+        assert task is not None
+        return task.subtasks[-1]
+
+    def set_subtask_done(self, task_id: str, index: int, done: bool = True) -> Subtask:
+        """index is 1-based, matching `huginn subtask done <id> <n>`."""
+        raw = self._raw_task(task_id)
+        subs = raw.get("subtasks") or []
+        if index < 1 or index > len(subs):
+            raise ManifestValidationError(
+                f"task {task_id} subtask index out of range: {index}"
+            )
+        subs[index - 1]["done"] = done
+        task = self.get_task(task_id)
+        assert task is not None
+        return task.subtasks[index - 1]
+
+    def mark_done_with_recurrence(self, task_id: str) -> tuple[Task, Task | None]:
+        """Mark done; for recurring tasks spawn the next todo instance."""
+        task = self.set_task_status(task_id, "done")
+        if not task.recurrence:
+            return task, None
+        next_due = _advance_due(task.due, task.recurrence)
+        clone = self.add_task(
+            task.title,
+            device=task.device,
+            tags=list(task.tags),
+            file=task.file,
+            assignee=task.assignee,
+            priority=task.priority,
+            due=next_due,
+            recurrence=task.recurrence,
+            recurrence_of=task.id,
+            subtasks=[s.title for s in task.subtasks],
+        )
+        return task, clone
 
     def delete_task(self, task_id: str) -> Task:
         for raw in self._raw_tasks():

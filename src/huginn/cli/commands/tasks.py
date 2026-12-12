@@ -21,6 +21,16 @@ from huginn.core.manifest import ManifestValidationError
 from huginn.core.predicates import runnable_here
 
 TagOption = typer.Option([], "--tag", help="Tag (repeatable).")
+SubtaskOption = typer.Option([], "--subtask", help="Subtask title (repeatable).")
+
+TEMPLATES: dict[str, dict] = {
+    "bug": {"tags": ["bug"], "priority": "high",
+            "subtasks": ["reproduce", "fix", "test"]},
+    "feature": {"tags": ["feature"], "priority": None,
+                "subtasks": ["design", "implement", "test"]},
+    "research": {"tags": ["research"], "priority": None,
+                 "subtasks": ["gather sources", "summarize"]},
+}
 
 
 def _task_dict(task) -> dict:
@@ -29,6 +39,10 @@ def _task_dict(task) -> dict:
         "device": task.device, "tags": list(task.tags), "file": task.file,
         "assignee": task.assignee, "priority": task.priority,
         "due": str(task.due) if task.due else None,
+        "recurrence": task.recurrence,
+        "subtasks": [
+            {"title": s.title, "done": s.done} for s in task.subtasks
+        ],
     }
 
 
@@ -57,6 +71,9 @@ def add_command(
     assignee: str | None = typer.Option(None, "--assignee", help="Owner device alias or name."),
     priority: str | None = typer.Option(None, "--priority", help="low | normal | high."),
     due: str | None = typer.Option(None, "--due", help="Due date YYYY-MM-DD."),
+    every: str | None = typer.Option(None, "--every", help="day | week | month (recurring)."),
+    template: str | None = typer.Option(None, "--template", help="bug | feature | research."),
+    subtask: list[str] = SubtaskOption,
 ) -> None:
     state = state_from_ctx(ctx)
     paths = resolve_paths(state)
@@ -69,10 +86,26 @@ def add_command(
         except typer.Abort:
             fail("no title given")
             raise
+    final_tags = list(tag)
+    final_subtasks = list(subtask)
+    if template is not None:
+        spec = TEMPLATES.get(template)
+        if spec is None:
+            fail(f"unknown template: {template} (bug|feature|research)")
+            raise typer.Exit(code=1)
+        for t in spec["tags"]:
+            if t not in final_tags:
+                final_tags.append(t)
+        for s in spec["subtasks"]:
+            if s not in final_subtasks:
+                final_subtasks.append(s)
+        if priority is None:
+            priority = spec["priority"]
     try:
         task = manifest.add_task(
-            title, device=device or "@any", tags=list(tag), file=file,
+            title, device=device or "@any", tags=final_tags, file=file,
             assignee=assignee, priority=priority, due=due,
+            recurrence=every, subtasks=final_subtasks or None,
         )
     except ManifestValidationError as exc:
         fail(str(exc))
@@ -89,10 +122,19 @@ def _set_status(
     paths = resolve_paths(state)
     manifest = load_manifest(paths)
     resolved = resolve_ref(manifest, task_id)
-    task = manifest.set_task_status(resolved, status)
+    respawned = None
+    if status == "done":
+        task, respawned = manifest.mark_done_with_recurrence(resolved)
+    else:
+        task = manifest.set_task_status(resolved, status)
     profile, alias = current_profile(paths, state, manifest.to_data())
     persist(paths, manifest, state, profile=profile, matched_alias=alias)
-    emit(state, _task_dict(task), f"{verb} {task.id}: {task.title} [{task.status}]")
+    text = f"{verb} {task.id}: {task.title} [{task.status}]"
+    payload = _task_dict(task)
+    if respawned is not None:
+        text += f"\nrespawned {respawned.id}: {respawned.title} (due {respawned.due})"
+        payload["respawned"] = respawned.id
+    emit(state, payload, text)
 
 
 def start_command(
@@ -236,3 +278,51 @@ def archive_command(
         {"archived": [t.id for t in archived]},
         f"archived {len(archived)} done task(s)",
     )
+
+
+def subtask_command(
+    ctx: typer.Context,
+    action: str = typer.Argument(..., help="add | done | list"),
+    task_id: str = typer.Argument(..., help="Task ID or short number."),
+    value: str = typer.Argument("", help="Subtask title (add) or 1-based index (done)."),
+) -> None:
+    state = state_from_ctx(ctx)
+    paths = resolve_paths(state)
+    manifest = load_manifest(paths)
+    resolved = resolve_ref(manifest, task_id)
+    try:
+        if action == "add":
+            if not value:
+                fail("subtask title required: huginn subtask add <id> <title>")
+            sub = manifest.add_subtask(resolved, value)
+            text = f"added subtask to {resolved}: {sub.title}"
+        elif action == "done":
+            try:
+                index = int(value)
+            except ValueError:
+                fail(f"subtask index must be a number, got {value!r}")
+                raise
+            sub = manifest.set_subtask_done(resolved, index)
+            text = f"subtask {index} of {resolved} done: {sub.title}"
+        elif action == "list":
+            subtasks = manifest.get_task(resolved).subtasks  # type: ignore[union-attr]
+            lines = [
+                f"{i}. [{'x' if s.done else ' '}] {s.title}"
+                for i, s in enumerate(subtasks, start=1)
+            ]
+            emit(state, {"id": resolved, "subtasks": [
+                {"title": s.title, "done": s.done} for s in subtasks
+            ]}, "\n".join(lines) or "(no subtasks)")
+            return
+        else:
+            fail(f"unknown subtask action: {action} (add|done|list)")
+            raise
+    except ManifestValidationError as exc:
+        fail(str(exc))
+        raise
+    profile, alias = current_profile(paths, state, manifest.to_data())
+    persist(paths, manifest, state, profile=profile, matched_alias=alias)
+    emit(state, {"id": resolved, "subtasks": [
+        {"title": s.title, "done": s.done}
+        for s in manifest.get_task(resolved).subtasks  # type: ignore[union-attr]
+    ]}, text)

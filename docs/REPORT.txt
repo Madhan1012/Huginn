@@ -663,6 +663,36 @@ Changes:
 Verification: pytest 89 passed, ruff clean, mypy clean (77 files).
 
 ================================================================================
+Commit: core: subtasks recurrence templates
+--------------------------------------------------------------------------------
+Milestone 4.1 - Task lifecycle extensions.
+
+Changes:
+- Core: Subtask model + Task.subtasks/recurrence/recurrence_of fields;
+  Manifest.add_task(subtasks=[...], recurrence=..., recurrence_of=...),
+  add_subtask(), set_subtask_done() (1-based), and
+  mark_done_with_recurrence() which spawns the next todo instance on
+  completion (subtasks reset, due advanced day/week/month with
+  month-end clamping, linked via recurrence_of). Comments/subtasks
+  render as proper [[tasks.comments]]/[[tasks.subtasks]] sub-AoTs.
+- CLI: add gains --every day|week|month, --template bug|feature|
+  research (prefills tags/priority/default subtasks:
+  bug=high+reproduce/fix/test, feature=design/implement/test,
+  research=gather sources/summarize), --subtask (repeatable).
+  done on a recurring task reports the respawned ID/due.
+  New `huginn subtask add|done|list <id> [title|index]` command.
+- Elapsed hints: in-progress tasks show age in status (`(3d)` from
+  updated_at). Supporting schema change: tasks_index gains updated_at
+  (CREATE for new DBs, ALTER migration for Phase-1 DBs in init_schema;
+  old DBs simply fall back to the full-parse status path until the
+  next mutation migrates them); FastView parses it back.
+- tests/integration/test_lifecycle4.py: subtask CLI round-trip +
+  out-of-range clean error, bug template defaults, weekly recurrence
+  respawn with due +7d, monthly Jan31->Feb28 clamp, status age hint.
+
+Verification: pytest 92 passed, ruff clean, mypy clean (78 files).
+
+================================================================================
 Commit: chore: ci matrix and release checks
 --------------------------------------------------------------------------------
 Milestone 3.5 - Cross-platform hardening & release readiness (CI half;

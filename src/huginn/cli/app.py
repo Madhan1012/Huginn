@@ -45,6 +45,7 @@ from huginn.cli.commands.tasks import (
     edit_command,
     list_command,
     start_command,
+    subtask_command,
 )
 from huginn.cli.commands.tui import tui_command
 from huginn.cli.commands.ui import ui_command
@@ -88,6 +89,7 @@ app.command("tui")(tui_command)
 app.command("edit")(edit_command)
 app.command("delete")(delete_command)
 app.command("archive")(archive_command)
+app.command("subtask")(subtask_command)
 app.command("search")(search_command)
 app.command("undo")(undo_command)
 app.command("open")(open_command)

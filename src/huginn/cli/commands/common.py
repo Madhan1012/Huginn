@@ -252,8 +252,8 @@ def load_fast_view(paths: WorkspacePaths, state: CliState) -> FastView | None:
             # (possibly None); an explicit override must re-evaluate.
             return None
         rows = conn.execute(
-            "SELECT id, title, status, device, file_path, tags_json, runnable_here "
-            "FROM tasks_index ORDER BY CAST(substr(id, 5) AS INTEGER), id"
+            "SELECT id, title, status, device, file_path, tags_json, runnable_here, "
+            "updated_at FROM tasks_index ORDER BY CAST(substr(id, 5) AS INTEGER), id"
         ).fetchall()
         project_name = storage_db.get_meta(conn, "project_name") or paths.repo_root.name
         handoff_raw = storage_db.get_meta(conn, "handoff_json") or ""
@@ -265,9 +265,18 @@ def load_fast_view(paths: WorkspacePaths, state: CliState) -> FastView | None:
     runnable: dict[str, bool] = {}
     for row in rows:
         tags = json.loads(row["tags_json"] or "[]")
+        updated_at = None
+        if row["updated_at"]:
+            from datetime import datetime
+
+            try:
+                updated_at = datetime.fromisoformat(row["updated_at"])
+            except ValueError:
+                updated_at = None
         tasks.append(Task(
             id=row["id"], title=row["title"], status=row["status"],
             device=row["device"], tags=[str(t) for t in tags], file=row["file_path"],
+            updated_at=updated_at,
         ))
         runnable[row["id"]] = bool(row["runnable_here"])
     handoff = json.loads(handoff_raw) if handoff_raw else None

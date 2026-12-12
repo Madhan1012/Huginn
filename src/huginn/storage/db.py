@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS tasks_index (
     device TEXT,
     file_path TEXT,
     tags_json TEXT,
-    runnable_here INTEGER
+    runnable_here INTEGER,
+    updated_at TEXT
 );
 CREATE TABLE IF NOT EXISTS device_cache (
     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -70,6 +71,13 @@ def connect(db_path: Path) -> sqlite3.Connection:
 
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    # Migration: Phase-1 databases lack tasks_index.updated_at (Milestone 4.1
+    # elapsed-time hints read it on the status fast path).
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(tasks_index)").fetchall()
+    }
+    if columns and "updated_at" not in columns:
+        conn.execute("ALTER TABLE tasks_index ADD COLUMN updated_at TEXT")
     conn.execute(
         "INSERT INTO meta(key, value) VALUES('schema_version', ?) "
         "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -161,6 +169,7 @@ def rebuild_tasks_index(
         (
             t.id, t.title, t.status, t.device, t.file,
             json.dumps(list(t.tags)), 1 if runnable.get(t.id, False) else 0,
+            t.updated_at.isoformat() if t.updated_at else None,
         )
         for t in tasks
     ]
@@ -168,6 +177,6 @@ def rebuild_tasks_index(
         conn.execute("DELETE FROM tasks_index")
         conn.executemany(
             "INSERT INTO tasks_index(id, title, status, device, file_path, "
-            "tags_json, runnable_here) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "tags_json, runnable_here, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             rows,
         )
