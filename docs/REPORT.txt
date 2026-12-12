@@ -601,6 +601,30 @@ Changes:
 Verification: pytest 80 passed, ruff clean, mypy clean (69 files).
 
 ================================================================================
+Commit: tui: textual dashboard
+--------------------------------------------------------------------------------
+Milestone 3.4 - Standalone Textual TUI (NFR-4).
+
+Changes:
+- tui/app.py: HuginnApp 3-pane dashboard sharing the Phase 1 core
+  (Manifest, collect_entries scanner, device_cache, refresh_tasks_only):
+  header (project/branch/hardware pill/handoff), file ListView with
+  note/task badges, task ListView + detail pane (task fields / file
+  note). Keys: j/k via ListView, Space cycles todo->in_progress->done
+  (priority binding, persists immediately), a add-task input, / search
+  filter, f this-device/all toggle, Tab panes, q quit.
+- cli/commands/tui.py: `huginn tui` lazily imports Textual only in the
+  handler (clean error + install hint when the tui extra is missing);
+  registered in app.py. The ui command's SSH/headless fallback now
+  launches this real TUI via the same lazy import path.
+- tests/tui/test_tui.py: Textual pilot tests (asyncio.run +
+  app.run_test): renders 2 tasks + header and quits on q; Space toggles
+  the first task to in_progress (verified in the manifest on disk);
+  `a` + typed title + Enter adds a task.
+
+Verification: pytest 83 passed, ruff clean, mypy clean (74 files).
+
+================================================================================
 Commit: server: fastapi loopback api
 --------------------------------------------------------------------------------
 Milestone 2.1 - FastAPI loopback server & REST API (FR-4/5/6).

@@ -36,6 +36,7 @@ from huginn.cli.commands.tasks import (
     list_command,
     start_command,
 )
+from huginn.cli.commands.tui import tui_command
 from huginn.cli.commands.ui import ui_command
 
 app = typer.Typer(
@@ -73,6 +74,7 @@ app.command("ui")(ui_command)
 app.command("handoff")(handoff_command)
 app.command("resume")(resume_command)
 app.command("sync")(sync_command)
+app.command("tui")(tui_command)
 app.command("edit")(edit_command)
 app.command("delete")(delete_command)
 app.command("archive")(archive_command)
