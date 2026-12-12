@@ -663,6 +663,27 @@ Changes:
 Verification: pytest 89 passed, ruff clean, mypy clean (77 files).
 
 ================================================================================
+Commit: chore: ci matrix and release checks
+--------------------------------------------------------------------------------
+Milestone 3.5 - Cross-platform hardening & release readiness (CI half;
+live OS verification happens on GitHub runners).
+
+Changes:
+- .github/workflows/ci.yml: matrix ubuntu/macos/windows x Python
+  3.11/3.12/3.13 (fail-fast off); installs from requirements.txt +
+  editable install, then ruff + mypy + full pytest suite + CLI smoke
+  (--version/--help). Validated locally with a YAML parser.
+- Cross-platform invariants already in code and now exercised by CI:
+  manifest writes force LF + trailing newline; note paths normalized to
+  POSIX (backslash conversion covered by unit tests); scanner builds
+  rel paths with '/' joins; GPU probes degrade silently when tools are
+  absent (Risk 4) so Windows/macOS runners without nvidia-smi/rocm-smi
+  pass via the no-GPU path.
+
+Verification: pytest 89 passed locally (unchanged code); workflow YAML
+parses cleanly.
+
+================================================================================
 Commit: server: fastapi loopback api
 --------------------------------------------------------------------------------
 Milestone 2.1 - FastAPI loopback server & REST API (FR-4/5/6).
