@@ -775,6 +775,42 @@ Changes:
 Verification: pytest 102 passed, ruff clean, mypy clean (87 files).
 
 ================================================================================
+Commit: docs: phases 2-4 status and readme
+--------------------------------------------------------------------------------
+Milestones 2, 3, 4 implemented (2.5 short-command UX, 3.6 collaboration,
+4.1-4.4 lifecycle/config/merge-driver/gh bridge included). This commit
+is documentation + final verification only.
+
+Implemented since Phase 1 (one commit each, in order):
+server fastapi loopback api (2.1) -> server watcher and sse live sync
+(2.2) -> web minimal studio slice (2.3a) -> cli ui command (2.4) ->
+cli short ids/aliases/edit/search/undo (2.5) -> git handoff resume sync
+(3.1) -> git shadow ref storage (3.2) -> tui textual dashboard (3.4) ->
+cli hooks and collaboration (3.3+3.6) -> chore ci matrix (3.5) ->
+core subtasks recurrence templates (4.1) -> cli backup restore config
+(4.2) -> git structured merge driver (4.3) -> cli optional gh bridge
+(4.4).
+
+Not done / known gaps (honest status):
+- 2.3b polish: the Web Studio ships a dependency-free vanilla-JS slice
+  (header/sidebar/tasks/doc/scratchpad/SSE live sync all working) but
+  NOT the planned React+TipTap build, kanban drag-and-drop, onboarding
+  wizard modal, or full keyboard-shortcut set. Backend supports all of
+  it; frontend upgrade is future work.
+- NFR-1 latency: warm `huginn status` ~148ms median in the hug env
+  (Typer/pydantic import dominated) vs the aspirational <50ms target -
+  unchanged known gap, documented in earlier sections.
+- 3.5 live Windows/macOS verification runs via the new GitHub Actions
+  matrix; locally only Linux was exercised.
+
+Verification: pytest 102 passed, ruff clean, mypy clean (87 files);
+wheel rebuilt with `uv build` and smoke-tested in an isolated venv
+(`huginn[server,tui]` from the wheel: init/add/status work, ui/tui/
+handoff/gh commands present, web/static assets inside the wheel);
+build artifacts (.venv/dist) removed afterwards; conda hug env used
+throughout. README updated to the Phases 1-4 command surface.
+
+================================================================================
 Commit: chore: ci matrix and release checks
 --------------------------------------------------------------------------------
 Milestone 3.5 - Cross-platform hardening & release readiness (CI half;

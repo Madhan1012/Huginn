@@ -8,7 +8,17 @@
 
 - By embedding task tracking, hardware routing rules, per-file architectural annotations, temporary scratchpads, and rich Markdown documentation directly inside the repository, Huginn eliminates proprietary SaaS lock-in, complex third-party VPN/mesh networking requirements, and context-switching overhead, keeping project knowledge synchronized through standard Git push, pull, and merge workflows.
 
-### Phase 1: Core Engine & CLI (implemented)
+### Phases 1–4: Core Engine, Web Studio, Handoff/TUI, Collaboration (implemented)
+
+Core, CLI short-forms (`hug st`, `hug done 1`), Web Studio
+(`huginn ui`, live SSE sync), Textual TUI (`huginn tui`), multi-device
+handoff/resume/sync in working-tree and shadow-ref (`--shadow`,
+`refs/huginn/main`) modes, git hooks, assign/claim/comments/activity,
+subtasks/recurrence/templates, backup/restore, global config with user
+aliases, structured `.tasks` merge driver, and an optional off-by-default
+`huginn gh sync` bridge are all implemented. Known remaining polish:
+the React/TipTap upgrade of the web UI (2.3b) and the documented
+CLI-latency gap vs the aspirational <50 ms target (see REPORT.txt).
 
 Install and run (Python 3.11+, no Node.js required):
 
@@ -30,10 +40,16 @@ huginn note train.py "entry point"
 huginn scratch [--append "pytest -q"] [--edit]
 huginn doctor [--fix]               # conflict markers, schema, exclude, index health
 huginn --repo <path> --device <alias> --json status
+huginn ui                             # local Web Studio on 127.0.0.1 (SSE live sync)
+huginn tui                            # Textual terminal dashboard (SSH-friendly)
+huginn handoff --to laptop -m "wip"   # commit+push a handoff; `resume` on the other machine
+huginn assign 1 --to laptop && huginn claim 1 && huginn comment 1 "blocked on API"
+huginn hook install                   # post-checkout status --brief
+huginn backup && huginn restore latest
 ```
 
 State lives in the tracked `.tasks` TOML manifest (comments preserved on
 edit) and `.tasks.assets/`; the SQLite cache in `__tasks__/` is registered
-in `.git/info/exclude` and never shows in `git status`. Web Studio
-(Milestone 2) and handoff/shadow-ref/TUI (Milestone 3) are not part of
-Phase 1. See `docs/PLAN.txt` and `docs/REPORT.txt`.
+in `.git/info/exclude` and never shows in `git status`.
+Dev extras for the studio/TUI: `pip install -e ".[server,tui]"`.
+See `docs/PLAN.txt` and `docs/REPORT.txt`.
