@@ -120,13 +120,10 @@ Project layout: `src/huginn/{cli,core,hardware,storage,git,server,tui,web}`, `fr
 
 ## Status & roadmap
 
-Implemented: Phases 1–4 (core engine & CLI, Web Studio backend + React frontend, handoff/shadow-ref/TUI/hooks, collaboration/lifecycle/merge-driver/config/gh-bridge) and Phase 5.1–5.3 (studio polish, CLI latency fast path, React rewrite).
+Implemented: Phases 1–5 (core engine & CLI, Web Studio backend + React frontend, handoff/shadow-ref/TUI/hooks, collaboration/lifecycle/merge-driver/config/gh-bridge, studio polish, latency fast paths, live-verified CI).
 
-Known gaps, tracked honestly:
-
-- Warm `status` ≈ 53 ms median (fast path) vs the aspirational <50 ms target — within noise, improved from ~180 ms via Typer.
-- CI is green across Linux/macOS/Windows × Python 3.11–3.13 (9/9 jobs).
-- Further startup work for `add`/`done` (Phase 5.5 in `docs/PLAN.txt`).
+- CI green across Linux/macOS/Windows × Python 3.11–3.13 (9/9 jobs).
+- Known gap: warm `status` ≈ 53 ms median vs the aspirational <50 ms target (Typer path ≈180 ms).
 
 See `docs/PLAN.txt` for the full plan and `docs/REPORT.txt` for the per-commit implementation record.
 
