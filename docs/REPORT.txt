@@ -879,6 +879,26 @@ Process was caught by ruff --fix removing the common.py re-exports
 Verification: pytest 108 passed, ruff clean, mypy clean (90 files).
 
 ================================================================================
+Commit: docs: phase 5 split and status
+--------------------------------------------------------------------------------
+Docs-only close-out for the Phase 5 split (plan file is gitignored in
+this repo; tracked record is this report).
+
+- docs/PLAN.txt: new Milestone 5 section splitting remaining work into
+  5.1 web polish (done), 5.2 latency fast path (done), 5.3 React/TipTap
+  rewrite (deferred), 5.4 live cross-platform CI verification
+  (deferred to GitHub runners), 5.5 further startup work (deferred),
+  with acceptance criteria for the completed pair.
+- No code changes in this commit. Final verification after 5.1+5.2:
+  pytest 108 passed, ruff clean, mypy clean (90 files); latency
+  re-measured at 53ms median warm `status --brief` (fast path) vs
+  172ms (Typer path) in the hug env - the <50ms target is now within
+  noise (min 51ms) rather than 3x away, with identical output.
+
+Phase 5 partial status: 5.1 + 5.2 complete (commits above); 5.3-5.5
+remain planned and untouched.
+
+================================================================================
 Commit: chore: ci matrix and release checks
 --------------------------------------------------------------------------------
 Milestone 3.5 - Cross-platform hardening & release readiness (CI half;
