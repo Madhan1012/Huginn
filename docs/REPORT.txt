@@ -411,6 +411,37 @@ workstreams 1.1-4.4, 863 lines); no code or test changes, test suite
 unaffected (52 passed at previous commit).
 
 ================================================================================
+Commit: server: watcher and sse live sync
+--------------------------------------------------------------------------------
+Milestone 2.2 - File watcher & SSE live sync (FR-7).
+
+Changes:
+- server/sse.py: SSEBroadcaster (subscribe/unsubscribe/publish with
+  bounded queues, slow clients drop events rather than block) and the
+  SSE wire-format helper.
+- server/routes/events.py: GET /api/events streaming endpoint - emits
+  an immediate `connected` event, forwards broadcasts, 15s heartbeats,
+  unsubscribes on disconnect.
+- server/watcher.py: watchfiles awatch over the repo (filter: .git
+  ignored except .git/HEAD, __tasks__ ignored except the shadow
+  manifest), 150ms debounce, deterministic event classification
+  (manifest_updated/git_updated/files_updated), and the self-write loop
+  guard: content whose SHA-256 matches the API's recorded write within
+  500ms is suppressed (HuginnState.is_self_write/should_suppress).
+  External manifest edits re-index via refresh_index (failures such as
+  conflict markers are broadcast as an error payload, never crash).
+- server/app.py: broadcaster wired into app state; lifespan starts the
+  watcher task under uvicorn and cancels it on shutdown
+  (create_app(start_watcher=False) for tests).
+- .gitignore: .vscode/ ignored (editor dir was swept into the previous
+  commit by `git add -A`; removed from that commit, files untouched).
+- tests/server/test_watcher.py: classification, suppression window
+  expiry, broadcaster pub/sub, SSE format + connected event via
+  TestClient stream, external-edit reindex + corrupt-manifest error.
+
+Verification: pytest 63 passed, ruff clean, mypy clean (59 files).
+
+================================================================================
 Commit: server: fastapi loopback api
 --------------------------------------------------------------------------------
 Milestone 2.1 - FastAPI loopback server & REST API (FR-4/5/6).

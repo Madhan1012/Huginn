@@ -16,9 +16,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from huginn.core.config import WorkspacePaths
-from huginn.server.routes import assets, doc, files, handoff, scratchpads
+from huginn.server.routes import assets, doc, events, files, handoff, scratchpads
 from huginn.server.routes import state as state_routes
 from huginn.server.routes import tasks as tasks_routes
+from huginn.server.sse import SSEBroadcaster
 from huginn.server.state import HuginnState
 
 _ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]", "testserver"}
@@ -31,10 +32,35 @@ def _host_ok(host_header: str) -> bool:
     return host.lower() in allowed or host_header.split(":")[0] in _ALLOWED_HOSTS
 
 
-def create_app(paths: WorkspacePaths) -> FastAPI:
-    app = FastAPI(title="Huginn Web Studio", version="0.1.0")
+def create_app(paths: WorkspacePaths, *, start_watcher: bool = True) -> FastAPI:
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        task = None
+        if start_watcher:
+            import asyncio
+
+            from huginn.server.watcher import run_watcher
+
+            task = asyncio.create_task(run_watcher(huginn_state, broadcaster))
+            app.state.watcher_task = task
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+                try:
+                    await task
+                except Exception:
+                    pass
+
+    app = FastAPI(title="Huginn Web Studio", version="0.1.0", lifespan=lifespan)
     huginn_state = HuginnState(paths=paths)
+    broadcaster = SSEBroadcaster()
+    huginn_state.broadcaster = broadcaster
     app.state.huginn = huginn_state
+    app.state.broadcaster = broadcaster
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -54,7 +80,9 @@ def create_app(paths: WorkspacePaths) -> FastAPI:
                 )
         return await call_next(request)
 
-    for module in (state_routes, tasks_routes, files, doc, scratchpads, assets, handoff):
+    for module in (
+        state_routes, tasks_routes, files, doc, scratchpads, assets, handoff, events,
+    ):
         app.include_router(module.router)
 
     static_dir = Path(__file__).parent.parent / "web" / "static"
