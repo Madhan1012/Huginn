@@ -370,3 +370,42 @@ happen on hot paths. Closing the remaining gap would require dropping
 Typer from the hot path (contrary to PLAN's Typer-based CLI design),
 so this stays a documented known gap rather than a silent regression.
 Scanner throughput remains within target (38ms / 10k files, above).
+
+================================================================================
+Commit: docs: add collaboration & short-command features to plan
+--------------------------------------------------------------------------------
+Docs-only change: the reviewed 24-item feature list (short `gh`-style
+commands + local-first collaboration + lifecycle completeness) is now
+planned in docs/PLAN.txt at the appropriate phases. No code changed.
+Note: docs/PLAN.txt is gitignored by this repo's existing policy (only
+docs/REPORT.txt is tracked), so this commit records the plan change in
+the tracked report; the plan edits themselves live in the local file.
+
+Placement in docs/PLAN.txt:
+- Section 4.1 (data model): optional [[tasks]] assignee / priority /
+  due (Milestone 2.5); append-only [[tasks.comments]] (3.6) and
+  [[tasks.subtasks]] (4.1) noted as collaboration extensions.
+- Section 5.2 (CLI spec): new command specs - short binary alias `hug`
+  (never `hg`, Mercurial collision) + verb aliases + numeric short IDs,
+  edit/delete/archive/search/undo/open/share/export/import (2.5);
+  assign/claim/release/comment(s)/activity/report (3.6);
+  recurring/templates, backup/restore, config, merge-driver, and the
+  optional off-by-default gh bridge (Milestone 4).
+- Milestone 2: new workstream 2.5 "Short-Command UX & CLI Completeness"
+  (items 1-6, 12, 14-17) + acceptance bullet (short IDs/aliases/
+  edit/search/undo tested, undo byte-exact).
+- Milestone 3: new workstream 3.6 "Collaboration Primitives"
+  (items 7-10, 13, 21) + two-clone merge acceptance bullet.
+- Milestone 4 (new): "Lifecycle Completeness, Merge Driver &
+  Configuration" - 4.1 subtasks/recurrence/templates/time hints
+  (18-20), 4.2 backup/restore + XDG global config incl. user aliases
+  (22-23, item 3's user-defined half), 4.3 structured .tasks merge
+  driver (11), 4.4 optional non-core gh bridge, off by default (24),
+  preserving the NFR-5 offline invariant - plus acceptance criteria.
+- Section 7 (testing): new unit/integration bullets for short-command
+  UX, collaboration convergence, merge driver, backup/config, and
+  gh-absence skipping.
+
+Verification: docs/PLAN.txt structure checked (Milestones 1-4,
+workstreams 1.1-4.4, 863 lines); no code or test changes, test suite
+unaffected (52 passed at previous commit).
