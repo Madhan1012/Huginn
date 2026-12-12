@@ -811,6 +811,41 @@ build artifacts (.venv/dist) removed afterwards; conda hug env used
 throughout. README updated to the Phases 1-4 command surface.
 
 ================================================================================
+Phase 5 split (next stage, small phases - 5.1 and 5.2 completed here):
+  5.1 Web Studio polish (kanban/wizard/palette/inspector)  - DONE below
+  5.2 CLI latency fast path for warm `status`              - DONE below
+  5.3 React + TipTap frontend rewrite (replaces vanilla JS)
+  5.4 Live cross-platform CI verification & fixes (GitHub runners)
+  5.5 Further startup work (import-time audit for remaining commands)
+
+================================================================================
+Commit: web: kanban wizard shortcuts polish
+--------------------------------------------------------------------------------
+Phase 5.1 - complete the functional 2.3b polish on the vanilla stack
+(React/TipTap rewrite remains Phase 5.3).
+
+Changes:
+- Board view: three status columns (Todo/In Progress/Done) with HTML5
+  drag-and-drop between columns (PATCH status on drop), Board/List
+  toggle in the tabs bar; list view keeps checkbox advance + delete.
+- Inspector panel (320px right): selected file's path, git status,
+  note editor, and linked tasks replace the old sidebar note box.
+- Onboarding wizard: uninitialized state now opens a modal (project
+  name, device alias, working-tree/shadow storage) posting to
+  /api/init, then reloads into the studio.
+- Command palette: Cmd/Ctrl+K overlay with filterable actions (tab
+  jumps, scope toggle, new task, view toggle, save doc; Enter runs the
+  first match, Esc closes). Tab shortcuts 1/2/3 added alongside n/d.
+- Bugfix: POST /api/init with storage_mode=shadow on a fresh repo now
+  actually creates the shadow manifest (previously silently fell back
+  to working-tree when neither path existed).
+- tests/server/test_web_static.py: board/wizard/palette/inspector
+  markers served; new test_init_shadow_mode_via_api.
+
+Verification: pytest (server 13 passed), node --check on app.js,
+ruff clean, mypy clean.
+
+================================================================================
 Commit: chore: ci matrix and release checks
 --------------------------------------------------------------------------------
 Milestone 3.5 - Cross-platform hardening & release readiness (CI half;

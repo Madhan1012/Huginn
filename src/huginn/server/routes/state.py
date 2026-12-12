@@ -121,8 +121,9 @@ def post_init(request: Request, body: dict = Body(default_factory=dict)) -> dict
     mode = str(body.get("storage_mode") or paths.storage_mode)
     if mode != paths.storage_mode:
         target = WorkspacePaths.for_root(paths.repo_root, mode)
-        if target.manifest_path.is_file():
-            # Rebind this session to the requested storage mode.
+        if target.manifest_path.is_file() or not paths.manifest_path.is_file():
+            # Rebind this session to the requested storage mode (existing
+            # manifest there, or fresh init with nothing at either path).
             state.paths = target
             paths = target
             paths.ensure_dirs()

@@ -21,11 +21,6 @@
     <aside id="sidebar">
       <h2>Files</h2>
       <ul id="file-tree"></ul>
-      <section id="note-panel" hidden>
-        <h3 id="note-path"></h3>
-        <textarea id="note-text" rows="4" placeholder="File note (Markdown)…"></textarea>
-        <button id="note-save">Save note</button>
-      </section>
     </aside>
 
     <section id="workspace">
@@ -33,6 +28,9 @@
         <button data-tab="tasks" class="tab active">Tasks</button>
         <button data-tab="doc" class="tab">Document</button>
         <button data-tab="scratch" class="tab">Scratchpad</button>
+        <span class="spacer"></span>
+        <button id="view-board" class="viewtoggle active">Board</button>
+        <button id="view-list" class="viewtoggle">List</button>
       </nav>
 
       <div id="pane-tasks" class="pane">
@@ -41,7 +39,12 @@
           <input id="new-device" placeholder="@any" size="8">
           <button type="submit">Add</button>
         </form>
-        <ul id="task-list"></ul>
+        <div id="board">
+          <div class="column" data-status="todo"><h3>Todo</h3><div class="cards"></div></div>
+          <div class="column" data-status="in_progress"><h3>In Progress</h3><div class="cards"></div></div>
+          <div class="column" data-status="done"><h3>Done</h3><div class="cards"></div></div>
+        </div>
+        <ul id="task-list" hidden></ul>
       </div>
 
       <div id="pane-doc" class="pane" hidden>
@@ -57,9 +60,45 @@
         <span id="scratch-status"></span>
       </div>
     </section>
+
+    <aside id="inspector">
+      <h2>Inspector</h2>
+      <div id="inspector-empty">Select a file to see its note, git status, and linked tasks.</div>
+      <section id="note-panel" hidden>
+        <h3 id="note-path"></h3>
+        <div id="note-git"></div>
+        <textarea id="note-text" rows="5" placeholder="File note (Markdown)…"></textarea>
+        <button id="note-save">Save note</button>
+        <h4>Linked tasks</h4>
+        <ul id="linked-tasks"></ul>
+      </section>
+    </aside>
   </main>
 
-  <footer><span id="status-line">connecting…</span> · keys: <kbd>n</kbd> new task · <kbd>d</kbd> device filter</footer>
+  <div id="wizard-overlay" class="overlay" hidden>
+    <form id="wizard-form" class="modal">
+      <h2>Welcome to Huginn</h2>
+      <p>Set up this project. Everything stays in your repo's <code>.tasks</code> file.</p>
+      <label>Project name <input id="wizard-name" autocomplete="off"></label>
+      <label>Device alias <input id="wizard-device" autocomplete="off"></label>
+      <label>Storage
+        <select id="wizard-mode">
+          <option value="working_tree">Working tree (.tasks in repo)</option>
+          <option value="shadow">Shadow (.tasks on refs/huginn/main)</option>
+        </select>
+      </label>
+      <button type="submit">Initialize</button>
+    </form>
+  </div>
+
+  <div id="palette-overlay" class="overlay" hidden>
+    <div class="modal">
+      <input id="palette-input" placeholder="Type a command… (Esc to close)" autocomplete="off">
+      <ul id="palette-list"></ul>
+    </div>
+  </div>
+
+  <footer><span id="status-line">connecting…</span> · keys: <kbd>⌘K</kbd> commands · <kbd>n</kbd> new task · <kbd>d</kbd> device filter · <kbd>1/2/3</kbd> tabs</footer>
   <script src="/static/app.js"></script>
 </body>
 </html>
