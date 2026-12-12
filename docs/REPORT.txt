@@ -442,6 +442,36 @@ Changes:
 Verification: pytest 63 passed, ruff clean, mypy clean (59 files).
 
 ================================================================================
+Commit: web: minimal studio slice
+--------------------------------------------------------------------------------
+Milestone 2.3a - minimal read/write Web Studio vertical slice.
+
+Changes:
+- src/huginn/web/static/: index.html + app.js + style.css (no build
+  step, no Node runtime - deliberately plain JS for this slice):
+  header (project/branch/hardware pill/handoff banner), This Device /
+  All Devices toggle, task list with add/status-cycle/delete, plain
+  Markdown doc editor, single scratchpad tab editor, file sidebar with
+  note/task/dirty badges + per-file note panel. All mutations send the
+  X-Huginn-Request header; EventSource subscribes to /api/events and
+  reloads on manifest/files/git updates. Keyboard: n (new task),
+  d (toggle device scope).
+- server/routes/files.py: GET /api/files/note?path= endpoint (the note
+  panel loads note text through it).
+- tests/server/test_web_static.py: index/app.js/style.css served,
+  note round-trip via the new endpoint. app.js syntax-checked with
+  `node --check`.
+
+Deviation (recorded, not hidden): PLAN 2.3a specifies a React shell
+and 2.3b specifies TipTap/kanban/wizard polish. This slice delivers the
+same end-to-end sync validation (CLI/editor -> watcher -> SSE -> UI and
+UI -> REST -> .tasks) with dependency-free static assets; the React/
+TipTap upgrade remains future polish work and does not block the
+backend or CLI paths.
+
+Verification: pytest 64 passed, ruff clean, mypy clean, JS syntax ok.
+
+================================================================================
 Commit: server: fastapi loopback api
 --------------------------------------------------------------------------------
 Milestone 2.1 - FastAPI loopback server & REST API (FR-4/5/6).

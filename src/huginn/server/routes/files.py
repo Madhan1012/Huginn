@@ -20,6 +20,16 @@ def list_files(request: Request) -> dict:
     return {"files": _file_rows(state, dirty, data)}
 
 
+@router.get("/api/files/note")
+def get_note(request: Request, path: str) -> dict:
+    state = get_state(request)
+    manifest = load_manifest(state)
+    try:
+        return {"path": path, "note": manifest.get_note(path)}
+    except ManifestValidationError as exc:
+        raise validation_error(exc) from exc
+
+
 @router.put("/api/files/note")
 def put_note(request: Request, body: dict = Body(...)) -> dict:
     state = get_state(request)
