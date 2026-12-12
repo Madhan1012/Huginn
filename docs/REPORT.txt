@@ -625,6 +625,44 @@ Changes:
 Verification: pytest 83 passed, ruff clean, mypy clean (74 files).
 
 ================================================================================
+Commit: cli: hooks and collaboration
+--------------------------------------------------------------------------------
+Milestones 3.3 (git hook) + 3.6 (collaboration primitives, local-first).
+
+Changes:
+- git/hooks.py: fenced post-checkout block management
+  (# >>> huginn >>> ... # <<< huginn <<<, runs `huginn status --brief
+  || true`). Install replaces only the fenced block (idempotent),
+  preserves user hook content, chmod +x; uninstall removes only the
+  block (deletes the file if nothing else remains). Worktree gitdir
+  files resolved through storage.exclude.git_dir.
+- cli hook <install|uninstall>: clean errors for unknown actions and
+  non-git repos.
+- Core: Comment model + Task.comments; Manifest.add_comment appends to
+  [[tasks.comments]] (renders as proper sub-AoT, verified round-trip);
+  to_data parses comments. Archive copies task fields as before.
+- cli/commands/collab.py:
+  * assign <id> --to <device|owner> sets [[tasks]].assignee (distinct
+    from the device predicate); list/status --mine/--unassigned use it.
+  * claim <id>: assignee = this device + in_progress, with a warn-only
+    message when another device held the claim; release clears it.
+  * comment <id> <text> / comments <id>: append-only per-task comments
+    authored by the current device alias.
+  * activity [--since <ref>]: .tasks git history (shadow: the ref's
+    history), updates local last_seen meta after showing.
+  * report [--week|--since <ref>]: standup summary grouped by assignee
+    with a recent-commits section.
+- status: @alias mentions found in doc/notes/comments render as a
+  mentions banner (full output, brief line, and JSON `mentions` key);
+  computed on the full-parse path (fast path has no doc/notes).
+- tests/integration/test_collaboration.py: assign/claim/release flows
+  incl. double-claim warning, comment round-trip preserving order,
+  activity + report after a real commit, status mentions, hook
+  install/idempotency/content preservation/uninstall + CLI errors.
+
+Verification: pytest 89 passed, ruff clean, mypy clean (77 files).
+
+================================================================================
 Commit: server: fastapi loopback api
 --------------------------------------------------------------------------------
 Milestone 2.1 - FastAPI loopback server & REST API (FR-4/5/6).

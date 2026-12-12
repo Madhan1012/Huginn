@@ -40,6 +40,7 @@ def status_command(
     # assignee/priority/due live in the manifest, not tasks_index: the
     # field filters need the full parse path.
     fast = None if (mine or unassigned or overdue) else load_fast_view(paths, state)
+    mention_hits: list[str] = []
     if fast is not None:
         project_name = fast.project_name
         profile = fast.profile
@@ -63,6 +64,15 @@ def status_command(
              "branch": h.branch, "summary": h.summary}
             if h is not None else None
         )
+        if alias:
+            needle = f"@{alias}"
+            haystacks = [data.doc, *data.file_notes.values()]
+            for t in data.tasks:
+                haystacks.extend(c.text for c in t.comments)
+            mention_hits = [
+                line.strip() for text in haystacks for line in text.splitlines()
+                if needle in line
+            ]
 
     if alias:
         device_label = alias
@@ -91,6 +101,7 @@ def status_command(
                 "is_headless": profile.is_headless, "is_ssh": profile.is_ssh,
             },
             "handoff": handoff,
+            "mentions": mention_hits,
             "counts": counts,
             "tasks": [
                 {"id": t.id, "title": t.title, "status": t.status,
@@ -115,6 +126,8 @@ def status_command(
         if handoff is not None:
             arrow = f"{handoff['source_device']} -> {handoff['target_device']}"
             lines.append(f"handoff: {arrow}: {handoff['summary']}")
+        if mention_hits:
+            lines.append(f"mentions: {len(mention_hits)} for @{alias}")
         typer.echo("\n".join(lines[:5]))
         return
 
@@ -128,6 +141,10 @@ def status_command(
             f"handoff: {handoff['source_device']} -> {handoff['target_device']} "
             f"on {handoff['branch']}: {handoff['summary']}"
         )
+    if mention_hits:
+        lines.append(f"mentions for @{alias}: {len(mention_hits)}")
+        for hit in mention_hits[:3]:
+            lines.append(f"  {hit}")
     lines.append(
         f"tasks ({scope}): {counts['todo']} todo, "
         f"{counts['in_progress']} in progress, {counts['done']} done"

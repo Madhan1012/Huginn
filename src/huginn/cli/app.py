@@ -13,6 +13,16 @@ from typing import Annotated
 import typer
 
 from huginn import __version__
+from huginn.cli.commands.collab import (
+    activity_command,
+    assign_command,
+    claim_command,
+    comment_command,
+    comments_command,
+    hook_command,
+    release_command,
+    report_command,
+)
 from huginn.cli.commands.common import CliState
 from huginn.cli.commands.doctor import doctor_command
 from huginn.cli.commands.extras import (
@@ -84,6 +94,14 @@ app.command("open")(open_command)
 app.command("share")(share_command)
 app.command("export")(export_command)
 app.command("import")(import_command)
+app.command("assign")(assign_command)
+app.command("claim")(claim_command)
+app.command("release")(release_command)
+app.command("comment")(comment_command)
+app.command("comments")(comments_command)
+app.command("activity")(activity_command)
+app.command("report")(report_command)
+app.command("hook")(hook_command)
 # Built-in verb aliases (Milestone 2.5; user aliases arrive with global
 # config in Milestone 4.2).
 app.command("st")(status_command)

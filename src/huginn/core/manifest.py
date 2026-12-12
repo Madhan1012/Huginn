@@ -20,6 +20,7 @@ from huginn.core.models import (
     SCHEMA_VERSION,
     TASK_PRIORITIES,
     TASK_STATUSES,
+    Comment,
     Device,
     Handoff,
     ManifestData,
@@ -250,6 +251,14 @@ class Manifest:
                     assignee=(str(raw["assignee"]) if raw.get("assignee") else None),
                     priority=(str(raw["priority"]) if raw.get("priority") else None),
                     due=raw.get("due"),
+                    comments=[
+                        Comment(
+                            author=str(c.get("author", "")),
+                            text=str(c.get("text", "")),
+                            created_at=c.get("created_at"),
+                        )
+                        for c in (raw.get("comments") or [])
+                    ],
                     created_at=raw.get("created_at"),
                     updated_at=raw.get("updated_at"),
                 )
@@ -401,6 +410,34 @@ class Manifest:
 
     def set_task_status(self, task_id: str, status: str) -> Task:
         return self.update_task(task_id, status=status)
+
+    def add_comment(
+        self,
+        task_id: str,
+        author: str,
+        text: str,
+        created_at: datetime | None = None,
+    ) -> Comment:
+        if not author.strip():
+            raise ManifestValidationError("comment author must not be empty")
+        if not text.strip():
+            raise ManifestValidationError("comment text must not be empty")
+        for raw in self._raw_tasks():
+            if str(raw.get("id")) == task_id:
+                comments = raw.get("comments")
+                if comments is None:
+
+                    comments = tomlkit.aot()
+                    raw["comments"] = comments
+                table = tomlkit.table()
+                table.add("author", author)
+                table.add("text", text)
+                table.add("created_at", created_at or _now())
+                comments.append(table)
+                task = self.get_task(task_id)
+                assert task is not None
+                return task.comments[-1]
+        raise ManifestValidationError(f"no such task: {task_id}")
 
     def delete_task(self, task_id: str) -> Task:
         for raw in self._raw_tasks():

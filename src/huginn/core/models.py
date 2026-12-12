@@ -35,6 +35,13 @@ class Device:
 
 
 @dataclass
+class Comment:
+    author: str
+    text: str
+    created_at: datetime | None = None
+
+
+@dataclass
 class Task:
     id: str
     title: str
@@ -45,6 +52,7 @@ class Task:
     assignee: str | None = None
     priority: str | None = None
     due: date | None = None
+    comments: list[Comment] = field(default_factory=list)
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
