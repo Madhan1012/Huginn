@@ -1,3 +1,4 @@
+import os
 import subprocess
 
 import pytest
@@ -33,15 +34,28 @@ def test_gh_dry_run_and_create_with_fake_gh(repo, tmp_path, monkeypatch):
     fake_bin = tmp_path / "fakebin"
     fake_bin.mkdir()
     log = tmp_path / "gh.log"
-    script = fake_bin / "gh"
-    script.write_text(
-        "#!/bin/sh\n"
-        'echo "$@" >> "$GH_LOG"\n'
-        'if [ "$2" = "list" ]; then echo "[]"; exit 0; fi\n'
-        'echo "https://example.invalid/issues/1"\n',
-        encoding="utf-8",
-    )
-    script.chmod(0o755)
+    if os.name == "nt":
+        # Windows resolves gh via PATHEXT: an extensionless POSIX script is
+        # invisible to shutil.which. A .cmd shim with the same behavior.
+        script = fake_bin / "gh.cmd"
+        script.write_text(
+            "@echo off\r\n"
+            'echo %* >> "%GH_LOG%"\r\n'
+            'if "%2"=="list" echo []\r\n'
+            'if "%2"=="list" exit /b 0\r\n'
+            "echo https://example.invalid/issues/1\r\n",
+            encoding="utf-8",
+        )
+    else:
+        script = fake_bin / "gh"
+        script.write_text(
+            "#!/bin/sh\n"
+            'echo "$@" >> "$GH_LOG"\n'
+            'if [ "$2" = "list" ]; then echo "[]"; exit 0; fi\n'
+            'echo "https://example.invalid/issues/1"\n',
+            encoding="utf-8",
+        )
+        script.chmod(0o755)
     monkeypatch.setenv("PATH", f"{fake_bin}:/usr/bin:/bin")
     monkeypatch.setenv("GH_LOG", str(log))
 

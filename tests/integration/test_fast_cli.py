@@ -6,7 +6,11 @@ from pathlib import Path
 
 import pytest
 
-CONSOLE = Path(sys.executable).parent / "huginn"
+CONSOLE = next(
+    (p for p in (Path(sys.executable).parent / "huginn",
+                 Path(sys.executable).parent / "huginn.exe") if p.exists()),
+    Path(sys.executable).parent / "huginn",
+)
 pytestmark = pytest.mark.skipif(
     not CONSOLE.exists(), reason="huginn console script not installed next to interpreter"
 )

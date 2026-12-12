@@ -59,11 +59,14 @@ def test_prompted_add(repo):
 
 
 def test_priority_due_assignee_and_filters(repo):
+    # The device alias is derived from this host's init registration -
+    # hardcoding a machine name makes the test fail on any other host/CI.
+    device_alias = next(iter(Manifest.load(repo / ".tasks").to_data().devices))
     hug(repo, "add", "low old", "--priority", "low", "--due", "2000-01-01")
-    hug(repo, "add", "assigned", "--assignee", "madhan-zenbook", "--priority", "high")
+    hug(repo, "add", "assigned", "--assignee", device_alias, "--priority", "high")
     data = Manifest.load(repo / ".tasks").to_data()
     assert data.tasks[0].due is not None and data.tasks[0].priority == "low"
-    assert data.tasks[1].assignee == "madhan-zenbook"
+    assert data.tasks[1].assignee == device_alias
 
     result = hug(repo, "list", "--overdue")
     assert "low old" in result.output and "assigned" not in result.output

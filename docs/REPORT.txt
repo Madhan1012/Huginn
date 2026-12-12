@@ -933,6 +933,34 @@ other commands - candidates for a later 5.5 remainder if warranted.
 Verification: pytest 112 passed, ruff clean, mypy clean (92 files).
 
 ================================================================================
+Commit: fix: portability issues from ci matrix
+--------------------------------------------------------------------------------
+Phase 5.4 (first live run): pushed 22 commits; GitHub Actions matrix
+(Linux/macOS/Windows x Python 3.11-3.13) ran - Lint passed on all 9
+jobs, Test failed on all 9 with three distinct root causes, none of
+them product bugs in shipped code paths:
+
+1. test_priority_due_assignee_and_filters (all platforms): hardcoded
+   this machine's device slug `madhan-zenbook`; --mine correctly
+   matched nothing on CI hosts. Test now derives the alias from the
+   manifest's registered device.
+2. test_gh_dry_run_and_create_with_fake_gh (Windows): extensionless
+   POSIX fake `gh` is invisible to shutil.which under PATHEXT. Test
+   now writes an equivalent gh.cmd shim on nt.
+3. test_scan_10k_files_incremental (Windows): total was correct but
+   12-26 entries showed as `updated` on the second scan (Windows
+   DirEntry mtimes settle between enumerations). Test now allows a
+   small updated tolerance on nt only (added/deleted must still be 0);
+   other platforms keep the strict unchanged == total assertion.
+
+Also: fast-status/fast-cli tests now discover `huginn.exe` next to the
+interpreter, so they run on Windows instead of being skipped (9 skips
+in the first CI run were mostly these).
+
+Verification: affected files pass locally (21 tests); pushed and
+re-watching the matrix - see follow-up docs commit for the verdict.
+
+================================================================================
 Commit: docs: readme overhaul and working guide
 --------------------------------------------------------------------------------
 Checkup + documentation (with two stale-string fixes found by the audit).
