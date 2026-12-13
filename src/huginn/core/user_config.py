@@ -14,12 +14,15 @@ from pathlib import Path
 
 
 def config_dir() -> Path:
+    # XDG_CONFIG_HOME wins on every platform (consistent for WSL/SSH/cmder
+    # setups and tests); APPDATA is only the Windows default when unset.
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    if xdg:
+        return Path(xdg) / "huginn"
     if os.name == "nt":
         base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
         return base / "huginn"
-    xdg = os.environ.get("XDG_CONFIG_HOME")
-    base = Path(xdg) if xdg else Path.home() / ".config"
-    return base / "huginn"
+    return Path.home() / ".config" / "huginn"
 
 
 def config_path() -> Path:
