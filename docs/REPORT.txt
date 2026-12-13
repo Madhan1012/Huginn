@@ -1291,3 +1291,30 @@ Verification: docs only; plan structure grep-checked (Phases 6-10,
 274 lines); suite unaffected (112 passed at previous commit).
 docs/PLAN.txt itself remains gitignored per repo policy - this tracked
 report entry is the committed record of the replan.
+
+================================================================================
+Commit: chore: cleanup artifacts and comments
+--------------------------------------------------------------------------------
+Note on provenance: the working tree contained a complete uncommitted
+Phase 6-8 + 10 implementation (23 files + 4 new test modules, 673
+insertions) when this cleanup started. It was verified as-is and
+committed unchanged first as "feat: implement phases 6-8 and 10 polish"
+(130 tests, ruff/mypy clean); this commit is only the cleanup on top.
+
+Cleanup:
+- Artifacts removed from disk: __pycache__/ trees, .mypy_cache (16M),
+  .pytest_cache, .ruff_cache, frontend/node_modules (86M - rebuilt by
+  `npm install` when needed), dist/, build/, .venv if present.
+  Repo tree is ~1.9MB; git status was already clean of them (all
+  gitignored) - this is disk hygiene, no tracked files deleted.
+  .vscode/ (editor settings, gitignored) left untouched.
+- Comments: removed decorative section dividers (tui app, merge
+  driver, storage db), doctor's numbered step comments, and stale
+  phase/milestone tags in docstrings/comments across 20 src files
+  (e.g. "(Milestone 3.4)", "(Phase 1 subset)", "Phase-1 databases").
+  Kept all rationale comments (shadow merge parents, Windows gh/cmd
+  behavior, scanner stat retry/Normalization, watcher loop guard).
+- No code behavior changes: full suite re-run after cleanup.
+
+Verification: pytest 130 passed, ruff clean, mypy clean (96 files);
+git diff for this commit is comments/docstrings only.

@@ -1,4 +1,4 @@
-"""huginn backup / restore (Milestone 4.2 local snapshots)."""
+"""huginn backup / restore."""
 
 from __future__ import annotations
 

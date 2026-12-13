@@ -1,4 +1,4 @@
-"""Global user config at ~/.config/huginn/config.toml (XDG, Milestone 4.2).
+"""Global user config at ~/.config/huginn/config.toml (XDG).
 
 Holds user-level preferences only (default device, editor, verb aliases) —
 never project data, which stays in each repo's .tasks. Precedence:

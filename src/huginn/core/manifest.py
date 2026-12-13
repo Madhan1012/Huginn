@@ -82,7 +82,6 @@ class Manifest:
     def _invalidate(self) -> None:
         self._data_cache = None
 
-    # -- construction -----------------------------------------------------
     @classmethod
     def create(
         cls,
@@ -144,7 +143,6 @@ class Manifest:
         manifest.validate()
         return manifest
 
-    # -- validation -------------------------------------------------------
     def validate(self) -> None:
         project = self._doc.get("project")
         if project is None:
@@ -180,7 +178,6 @@ class Manifest:
                         f"task {task_id} due must be ISO date YYYY-MM-DD, got {due!r}"
                     ) from exc
 
-    # -- raw accessors ------------------------------------------------------
     def _raw_tasks(self):
         tasks = self._doc.get("tasks")
         if tasks is None:
@@ -249,7 +246,6 @@ class Manifest:
             return aot
         return tasks
 
-    # -- model snapshot -----------------------------------------------------
     def to_data(self) -> ManifestData:
         if self._data_cache is not None:
             return self._data_cache
@@ -357,7 +353,6 @@ class Manifest:
                 return task
         return None
 
-    # -- mutations (operate on the tomlkit doc to preserve comments) -------
     def add_task(
         self,
         title: str,
@@ -749,7 +744,6 @@ class Manifest:
             del self._doc["handoff"]
             self._invalidate()
 
-    # -- serialization ------------------------------------------------------
     def render(self) -> str:
         text = tomlkit.dumps(self._doc).replace("\r\n", "\n")
         return text if text.endswith("\n") else text + "\n"

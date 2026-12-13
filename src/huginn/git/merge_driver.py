@@ -1,4 +1,4 @@
-"""Structured three-way merge for .tasks (Milestone 4.3).
+"""Structured three-way merge for .tasks.
 
 Used as a git merge driver (`.tasks merge=huginn`) and by the shadow-ref
 engine when refs diverge. Tasks merge by stable ID; comments union
@@ -84,7 +84,6 @@ def merge_manifests(
     oth_by_id = {t.id: t for t in oth.tasks}
     cur_by_id = {t.id: t for t in cur_m.to_data().tasks}
 
-    # --- tasks: deletions and additions -----------------------------------
     for task_id, anc_task in anc_by_id.items():
         if task_id not in oth_by_id and task_id in cur_by_id:
             if cur_by_id[task_id] == anc_task:
@@ -119,7 +118,6 @@ def merge_manifests(
         for c in oth_task.comments:
             cur_m.add_comment(new.id, c.author, c.text, created_at=c.created_at)
 
-    # --- tasks: field merges + comment/subtask unions ----------------------
     cur_snapshot = {t.id: t for t in cur_m.to_data().tasks}
     for task_id, cur_task in cur_snapshot.items():
         if task_id in remapped_ids:
@@ -172,7 +170,6 @@ def merge_manifests(
                     idx = [t.title for t in cur_task.subtasks].index(s.title) + 1
                     cur_m.set_subtask_done(task_id, idx, done=bool(merged_done))
 
-    # --- file notes ---------------------------------------------------------
     all_note_paths = set(anc.file_notes) | set(oth.file_notes) | set(cur_m.to_data().file_notes)
     cur_notes = dict(cur_m.to_data().file_notes)
     for path in sorted(all_note_paths):
@@ -183,7 +180,6 @@ def merge_manifests(
         if merged != cur_notes.get(path):
             cur_m.set_note(path, merged)
 
-    # --- scratchpads ----------------------------------------------------------
     cur_data = cur_m.to_data()
     all_tabs = set(anc.scratchpads) | set(oth.scratchpads) | set(cur_data.scratchpads)
     for tab in sorted(all_tabs):
@@ -197,7 +193,6 @@ def merge_manifests(
             else:
                 cur_m.set_scratchpad(tab, merged)
 
-    # --- doc / project / handoff ---------------------------------------------
     cur_data = cur_m.to_data()
     merged_doc = _three_way(anc.doc, cur_data.doc, oth.doc, "doc.content", conflicts)
     if merged_doc != cur_data.doc:
@@ -230,7 +225,6 @@ def merge_manifests(
         else:
             cur_m.set_handoff(merged_handoff_obj)
 
-    # --- devices: union aliases, capabilities union on both-changed ----------
     cur_data = cur_m.to_data()
     for alias, oth_dev in oth.devices.items():
         cur_dev = cur_data.devices.get(alias)

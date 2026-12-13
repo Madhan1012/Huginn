@@ -1,1 +1,1 @@
-"""Lightweight Git subprocess wrapper (Phase 1 subset)."""
+"""Lightweight Git subprocess wrapper."""

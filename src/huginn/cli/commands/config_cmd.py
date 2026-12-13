@@ -1,4 +1,4 @@
-"""huginn config list|get|set|alias (Milestone 4.2 global config)."""
+"""huginn config list|get|set|alias."""
 
 from __future__ import annotations
 

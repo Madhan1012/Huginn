@@ -1,4 +1,4 @@
-"""Lightweight console entry point (Milestone 5.2/5.5 latency fast paths).
+"""Lightweight console entry point.
 
 `huginn`/`hug` console scripts point here instead of the Typer app.
 Warm-cache `status`, plus `add`/`start`/`done`/`list` with well-formed

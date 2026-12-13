@@ -1,7 +1,7 @@
-"""Handoff / resume / sync state machine (FR-3, Milestone 3.1).
+"""Handoff / resume / sync state machine (FR-3).
 
 Working-tree mode commits .tasks to the current branch; shadow mode
-delegates to the refs/huginn/main plumbing engine (Milestone 3.2).
+delegates to the refs/huginn/main plumbing engine.
 """
 
 from __future__ import annotations

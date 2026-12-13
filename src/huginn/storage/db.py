@@ -75,8 +75,7 @@ def connect(db_path: Path) -> sqlite3.Connection:
 
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
-    # Migration: Phase-1 databases lack tasks_index.updated_at (Milestone 4.1
-    # elapsed-time hints read it on the status fast path).
+    # Migration: older databases lack tasks_index.updated_at.
     columns = {
         row[1] for row in conn.execute("PRAGMA table_info(tasks_index)").fetchall()
     }
@@ -127,7 +126,6 @@ def manifest_fingerprint(manifest_path: Path) -> tuple[float, str]:
         return 0.0, ""
 
 
-# -- device cache -----------------------------------------------------------
 def save_device_cache(
     conn: sqlite3.Connection, profile: HardwareProfile, matched_alias: str | None
 ) -> None:
@@ -176,7 +174,6 @@ def load_device_cache(
     return profile, row["matched_alias"], float(row["probed_at"] or 0.0)
 
 
-# -- tasks mirror -------------------------------------------------------------
 def rebuild_tasks_index(
     conn: sqlite3.Connection,
     tasks: Iterable[Task],

@@ -1,4 +1,4 @@
-"""huginn gh sync - OPTIONAL GitHub Issues bridge (Milestone 4.4, non-core).
+"""huginn gh sync - OPTIONAL GitHub Issues bridge.
 
 Off by default and never required by any core workflow (NFR-5 offline
 invariant): without the `gh` CLI present it reports "skipped" and exits

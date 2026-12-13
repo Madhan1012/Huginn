@@ -2,7 +2,7 @@
 
 Only light dependencies (typer + core/storage/hardware/git wrappers) are
 imported at load. FastAPI/Uvicorn/Textual/watchfiles are strictly
-lazy-imported inside their Milestone 2/3 handlers - never here.
+lazy-imported inside their handlers - never here.
 """
 
 from __future__ import annotations
@@ -122,8 +122,7 @@ app.command("backup")(backup_command)
 app.command("restore")(restore_command)
 app.command("merge-driver")(merge_driver_command)
 app.command("gh")(gh_command)
-# Built-in verb aliases (Milestone 2.5; user aliases arrive with global
-# config in Milestone 4.2).
+# Built-in verb aliases. User-defined aliases live in global config.
 app.command("st")(status_command)
 app.command("ls")(list_command)
 app.command("new")(add_command)
@@ -132,7 +131,7 @@ app.command("did")(done_command)
 
 
 def main() -> None:
-    # Expand user-defined verb aliases (Milestone 4.2) before Typer sees argv.
+    # Expand user-defined verb aliases before Typer sees argv.
     import sys
 
     try:

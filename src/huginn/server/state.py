@@ -18,7 +18,7 @@ class HuginnState:
     paths: WorkspacePaths
     last_write_hash: str = ""
     last_write_ts: float = 0.0
-    broadcaster: object = None  # set by watcher/SSE wiring (Milestone 2.2)
+    broadcaster: object = None  # set by watcher/SSE wiring
     _profile_cache: tuple[HardwareProfile, str | None] | None = field(
         default=None, repr=False
     )

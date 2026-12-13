@@ -109,7 +109,6 @@ def load_fast_view(paths: WorkspacePaths, state: CliState) -> FastView | None:
     return _load(paths, state.device)
 
 
-
 def emit(state: CliState, payload: dict, text: str) -> None:
     if state.json:
         typer.echo(json.dumps(payload, indent=2, default=str))

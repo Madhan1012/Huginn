@@ -1,4 +1,4 @@
-"""huginn handoff / resume / sync CLI commands (Milestone 3.1)."""
+"""huginn handoff / resume / sync CLI commands."""
 
 from __future__ import annotations
 

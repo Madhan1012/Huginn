@@ -1,4 +1,4 @@
-"""FastAPI application factory (127.0.0.1 loopback, Milestone 2.1).
+"""FastAPI application factory (127.0.0.1 loopback).
 
 Security: Host must be loopback/testserver; mutating requests must carry
 `X-Huginn-Request: 1` (external sites cannot set custom headers without a

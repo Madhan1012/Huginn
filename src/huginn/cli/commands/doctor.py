@@ -28,7 +28,6 @@ def doctor_command(
     checks: list[tuple[str, bool, str]] = []  # (name, ok, detail)
     manifest: Manifest | None = None
 
-    # 1. Manifest presence + conflict markers + schema.
     if not paths.manifest_path.is_file():
         checks.append(("manifest", False,
                        f"missing {paths.manifest_path} - run `huginn init`"))
@@ -48,7 +47,6 @@ def doctor_command(
             except ManifestValidationError as exc:
                 checks.append(("schema", False, str(exc)))
 
-    # 2. Storage-mode consistency.
     if manifest is not None:
         mode = manifest.to_data().project.storage_mode
         ok = mode == paths.storage_mode
@@ -67,7 +65,6 @@ def doctor_command(
             else "no refs/huginn/main yet - run `huginn handoff ...` or `huginn sync`",
         ))
 
-    # 3. .git/info/exclude registration.
     in_git = is_git_repo(paths.repo_root)
     if not in_git:
         checks.append(("git exclude", True, "not a git repo - exclude not applicable"))
@@ -82,7 +79,6 @@ def doctor_command(
         checks.append(("git exclude", False,
                        "__tasks__/ missing from .git/info/exclude - run `huginn doctor --fix`"))
 
-    # 4. SQLite index health.
     if not paths.db_path.is_file():
         if fix and manifest is not None:
             profile, alias = current_profile(paths, state, manifest.to_data())

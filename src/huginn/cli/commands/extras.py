@@ -1,4 +1,4 @@
-"""huginn search / undo / open / share / export / import (Milestone 2.5)."""
+"""huginn search / undo / open / share / export / import."""
 
 from __future__ import annotations
 

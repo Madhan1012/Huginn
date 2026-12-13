@@ -1,4 +1,4 @@
-"""Textual 3-pane dashboard (Milestone 3.4).
+"""Textual 3-pane dashboard.
 
 Header (branch/hardware/handoff) | file tree with badges | tasks,
 detail pane, add-task input, search filter.
@@ -53,7 +53,6 @@ class HuginnApp(App):
         self._manifest: Manifest | None = None
         self._visible_ids: list[str] = []
 
-    # -- data -------------------------------------------------------------
     def _load(self) -> None:
         self._manifest = Manifest.load(self.paths.manifest_path)
 
@@ -87,7 +86,6 @@ class HuginnApp(App):
             tasks = [t for t in tasks if needle in t.title.lower() or needle in t.id]
         return tasks
 
-    # -- layout -------------------------------------------------------------
     def compose(self) -> ComposeResult:
         yield Static("huginn", id="header")
         with Horizontal(id="main"):
@@ -122,7 +120,6 @@ class HuginnApp(App):
         self.refresh_all()
         self.query_one("#task-list", ListView).focus()
 
-    # -- rendering ----------------------------------------------------------
     def refresh_files(self) -> None:
         assert self._manifest is not None
         data = self._manifest.to_data()
@@ -175,7 +172,6 @@ class HuginnApp(App):
             self.paths, data, profile=profile, matched_alias=alias, devices=data.devices
         )
 
-    # -- actions --------------------------------------------------------------
     def action_toggle_filter(self) -> None:
         self.show_all = not self.show_all
         self.refresh_all()

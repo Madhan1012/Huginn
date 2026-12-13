@@ -1,8 +1,8 @@
 """Warm-cache status view + task sorting/filtering (no Typer imports).
 
-Moved out of cli/commands/common.py so the Phase 5.2 fast entry point
-(huginn/cli/fastmain.py) can serve `status` without importing Typer.
-cli/commands/common re-exports these names for existing callers.
+Shared by cli/commands/common.py (re-exported there) and the fast
+entry point (huginn/cli/fastmain.py), which serves `status`
+without importing Typer.
 """
 
 from __future__ import annotations

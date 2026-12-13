@@ -1,4 +1,4 @@
-"""Idempotent post-checkout hook management (Milestone 3.3).
+"""Idempotent post-checkout hook management.
 
 The managed block is fenced between markers so install/uninstall never
 touch hook content the user wrote themselves.
