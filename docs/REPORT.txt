@@ -1353,4 +1353,21 @@ commit push; Linux/macOS green, Windows red on all Pythons):
    decisively beats Typer on the same machine - is unchanged.
 
 Verification: affected tests pass locally (15 tests), ruff clean;
-pushed for re-run.
+pushed for re-run. (Re-run 49081610367: success, all 9 jobs.)
+
+================================================================================
+Commit: chore: add distro smoke workflow
+--------------------------------------------------------------------------------
+- .github/workflows/distro-smoke.yml: weekly (Mon 06:00 UTC) + manual
+  container jobs for fedora:latest and archlinux:latest - install from
+  requirements.txt + editable install, full pytest suite, CLI smoke.
+  Deliberately NOT a per-push matrix: Huginn is a pure-Python wheel, so
+  distro variance is Python/git/pip packaging only; Arch (latest
+  CPython canary) + Fedora (distro-default Python) weekly is the
+  proportionate coverage. A full per-push Arch/Fedora matrix was
+  judged overkill.
+- Verified live via workflow_dispatch (run 49084984149): both
+  container jobs SUCCESS on first run (checkout/install/test/smoke).
+
+Verification: YAML parses; gh run 49084984149 conclusion=success
+(2/2 jobs).
