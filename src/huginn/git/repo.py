@@ -25,6 +25,25 @@ def run_git(
     return result.stdout if result.returncode == 0 else None
 
 
+def run_git_bytes(
+    root: Path,
+    args: list[str],
+    timeout: float = 2.0,
+    env: dict[str, str] | None = None,
+) -> bytes | None:
+    import os
+
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True, text=False, timeout=timeout, check=False,
+            env={**os.environ, **env} if env else None,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
 def git_ok(
     root: Path,
     args: list[str],
@@ -46,11 +65,37 @@ def git_has_staged_changes(root: Path) -> bool:
     return run_git(root, ["diff", "--cached", "--quiet"]) is None
 
 
-def git_push(root: Path, refspec: str, set_upstream: bool = False) -> bool:
+def resolve_remote(root: Path, configured: str | None = None) -> str:
+    """Resolve git remote: explicit > global config > branch upstream > origin."""
+    if configured:
+        return configured
+    from huginn.core.user_config import get_config
+
+    cfg_remote = get_config("remote")
+    if cfg_remote:
+        return cfg_remote
+    upstream = git_upstream(root)
+    if upstream and "/" in upstream:
+        return upstream.split("/", 1)[0]
+    remotes = (run_git(root, ["remote"]) or "").split()
+    if "origin" in remotes:
+        return "origin"
+    if len(remotes) == 1:
+        return remotes[0]
+    return "origin"
+
+
+def git_push(
+    root: Path,
+    refspec: str,
+    set_upstream: bool = False,
+    remote: str | None = None,
+) -> bool:
+    target_remote = resolve_remote(root, remote)
     args = ["push"]
     if set_upstream:
         args.append("-u")
-    args += ["origin", refspec]
+    args += [target_remote, refspec]
     return git_ok(root, args, timeout=15.0)
 
 
@@ -62,9 +107,10 @@ def git_checkout(root: Path, branch: str) -> bool:
     return git_ok(root, ["checkout", branch], timeout=10.0)
 
 
-def git_has_remote(root: Path, name: str = "origin") -> bool:
+def git_has_remote(root: Path, name: str | None = None) -> bool:
+    target = resolve_remote(root, name)
     out = run_git(root, ["remote"])
-    return bool(out and name in out.split())
+    return bool(out and target in out.split())
 
 
 def git_upstream(root: Path) -> str | None:

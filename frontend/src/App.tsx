@@ -56,6 +56,11 @@ export default function App() {
     setNoteText(data.note ?? "");
   }, []);
 
+  const loadTasksRef = useRef(loadTasks);
+  useEffect(() => {
+    loadTasksRef.current = loadTasks;
+  }, [loadTasks]);
+
   useEffect(() => {
     void loadState().then(() => loadTasks()).catch((e) => setStatusLine(String(e)));
   }, [loadState, loadTasks]);
@@ -66,12 +71,12 @@ export default function App() {
     for (const name of ["manifest_updated", "files_updated", "git_updated"]) {
       events.addEventListener(name, async () => {
         await loadState();
-        await loadTasks();
+        await loadTasksRef.current();
       });
     }
     events.onerror = () => setStatusLine("reconnecting…");
     return () => events.close();
-  }, [loadState, loadTasks]);
+  }, [loadState]);
 
   const commands: PaletteCommand[] = [
     { label: "Go to Tasks", run: () => setTab("tasks") },

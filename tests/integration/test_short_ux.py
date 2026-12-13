@@ -116,6 +116,9 @@ def test_search_undo_open(repo, monkeypatch):
     result = hug(repo, "undo")
     assert result.exit_code == 0, result.output
     assert (repo / ".tasks").read_text(encoding="utf-8") == before
+    # Multi-level undo (Phase 10.3): drain remaining two mutations (note + add).
+    assert hug(repo, "undo").exit_code == 0
+    assert hug(repo, "undo").exit_code == 0
     result = hug(repo, "undo")
     assert result.exit_code == 1 and "nothing to undo" in result.output
 

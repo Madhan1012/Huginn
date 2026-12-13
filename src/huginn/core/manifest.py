@@ -77,6 +77,10 @@ class Manifest:
     def __init__(self, doc, path: Path):
         self._doc = doc
         self.path = Path(path)
+        self._data_cache: ManifestData | None = None
+
+    def _invalidate(self) -> None:
+        self._data_cache = None
 
     # -- construction -----------------------------------------------------
     @classmethod
@@ -247,6 +251,8 @@ class Manifest:
 
     # -- model snapshot -----------------------------------------------------
     def to_data(self) -> ManifestData:
+        if self._data_cache is not None:
+            return self._data_cache
         project_raw = self._doc.get("project", {})
         project = Project(
             name=str(project_raw.get("name", "")),
@@ -290,6 +296,7 @@ class Manifest:
                     recurrence_of=(
                         str(raw["recurrence_of"]) if raw.get("recurrence_of") else None
                     ),
+                    cmd=(str(raw["cmd"]) if raw.get("cmd") else None),
                     created_at=raw.get("created_at"),
                     updated_at=raw.get("updated_at"),
                 )
@@ -312,8 +319,9 @@ class Manifest:
                 summary=str(raw_handoff.get("summary", "")),
                 created_at=raw_handoff.get("created_at"),
                 dirty_files=[str(d) for d in raw_handoff.get("dirty_files", [])],
+                wip_ref=(str(raw_handoff["wip_ref"]) if raw_handoff.get("wip_ref") else None),
             )
-        return ManifestData(
+        data = ManifestData(
             project=project,
             devices=devices,
             tasks=tasks,
@@ -322,6 +330,8 @@ class Manifest:
             doc=doc_text,
             handoff=handoff,
         )
+        self._data_cache = data
+        return data
 
     @property
     def project(self) -> Project:
@@ -360,6 +370,7 @@ class Manifest:
         recurrence: str | None = None,
         subtasks: list[str] | None = None,
         recurrence_of: str | None = None,
+        cmd: str | None = None,
         created_at: datetime | None = None,
     ) -> Task:
         if not title.strip():
@@ -396,6 +407,8 @@ class Manifest:
             table.add("recurrence", recurrence)
         if recurrence_of:
             table.add("recurrence_of", recurrence_of)
+        if cmd:
+            table.add("cmd", cmd)
         if subtasks:
             subs = tomlkit.aot()
             for sub_title in subtasks:
@@ -413,12 +426,13 @@ class Manifest:
             except Exception:
                 pass
         aot.append(table)
+        self._invalidate()
         return self.get_task(task_id)  # type: ignore[return-value]
 
     def update_task(self, task_id: str, **changes) -> Task:
         allowed = {
             "title", "status", "device", "tags", "file",
-            "assignee", "priority", "due",
+            "assignee", "priority", "due", "recurrence", "recurrence_of", "cmd",
         }
         unknown = set(changes) - allowed
         if unknown:
@@ -436,12 +450,24 @@ class Manifest:
                         raw[key] = arr
                     elif key == "file" and value:
                         raw[key] = normalize_note_path(value)
-                    elif key in ("file", "assignee", "due") and value is None:
+                    elif (
+                        key in ("file", "assignee", "due", "recurrence_of", "cmd")
+                        and value is None
+                    ):
                         raw.pop(key, None)
                     elif key == "priority":
                         if value is not None and value not in TASK_PRIORITIES:
                             raise ManifestValidationError(
                                 f"priority must be one of {TASK_PRIORITIES} or None, got {value!r}"
+                            )
+                        if value is None:
+                            raw.pop(key, None)
+                        else:
+                            raw[key] = value
+                    elif key == "recurrence":
+                        if value is not None and value not in RECURRENCES:
+                            raise ManifestValidationError(
+                                f"recurrence must be one of {RECURRENCES} or None, got {value!r}"
                             )
                         if value is None:
                             raw.pop(key, None)
@@ -454,6 +480,7 @@ class Manifest:
                     else:
                         raw[key] = value
                 raw["updated_at"] = _now()
+                self._invalidate()
                 self.validate()
                 return self.get_task(task_id)  # type: ignore[return-value]
         raise ManifestValidationError(f"no such task: {task_id}")
@@ -484,6 +511,7 @@ class Manifest:
                 table.add("text", text)
                 table.add("created_at", created_at or _now())
                 comments.append(table)
+                self._invalidate()
                 task = self.get_task(task_id)
                 assert task is not None
                 return task.comments[-1]
@@ -507,6 +535,7 @@ class Manifest:
         table.add("title", title)
         table.add("done", False)
         subs.append(table)
+        self._invalidate()
         task = self.get_task(task_id)
         assert task is not None
         return task.subtasks[-1]
@@ -520,6 +549,7 @@ class Manifest:
                 f"task {task_id} subtask index out of range: {index}"
             )
         subs[index - 1]["done"] = done
+        self._invalidate()
         task = self.get_task(task_id)
         assert task is not None
         return task.subtasks[index - 1]
@@ -540,6 +570,7 @@ class Manifest:
             due=next_due,
             recurrence=task.recurrence,
             recurrence_of=task.id,
+            cmd=task.cmd,
             subtasks=[s.title for s in task.subtasks],
         )
         return task, clone
@@ -559,11 +590,12 @@ class Manifest:
                         if item is raw or dict(item) == dict(raw):
                             del body[i]
                             break
+                self._invalidate()
                 return task  # type: ignore[return-value]
         raise ManifestValidationError(f"no such task: {task_id}")
 
     def archive_done_tasks(self) -> list[Task]:
-        """Move done tasks into a trailing [archive] AoT; returns them."""
+        """Move done tasks into a trailing [archive] AoT in a single pass."""
         done = [t for t in self.tasks if t.status == "done"]
         if not done:
             return []
@@ -571,20 +603,31 @@ class Manifest:
             self._doc.add("archive", tomlkit.aot())
         archive_aot = self._doc["archive"]
         done_ids = {t.id for t in done}
+        aot = self._tasks_aot()
+        to_remove = []
         for raw in list(self._raw_tasks()):
             if str(raw.get("id")) in done_ids:
                 table = tomlkit.table()
                 for key, value in dict(raw).items():
                     table.add(key, value)
                 archive_aot.append(table)
-        for task in done:
-            self.delete_task(task.id)
+                to_remove.append(raw)
+        if aot is not None and to_remove:
+            body = getattr(aot, "body", None)
+            if isinstance(body, list):
+                remove_ids = {id(r) for r in to_remove}
+                aot.body[:] = [item for item in body if id(item) not in remove_ids]
+            else:
+                for raw in to_remove:
+                    aot.remove(raw)
+        self._invalidate()
         return done
 
     def set_project_name(self, name: str) -> None:
         if not name.strip():
             raise ManifestValidationError("project name must not be empty")
         self._doc["project"]["name"] = name
+        self._invalidate()
 
     def upsert_device(
         self,
@@ -614,6 +657,7 @@ class Manifest:
                 caps = tomlkit.array()
                 caps.extend(capabilities)
                 raw["capabilities"] = caps
+        self._invalidate()
         return self.to_data().devices[alias]
 
     def get_note(self, path: str) -> str | None:
@@ -630,9 +674,11 @@ class Manifest:
         if note is None or note == "":
             if key in files:
                 del files[key]
+                self._invalidate()
             return
         if key in files:
             files[key]["note"] = note
+            self._invalidate()
             return
         # Insert keeping [files.*] keys lexicographically sorted (PLAN §4.1).
         existing = {str(k): v for k, v in dict(files).items()}
@@ -653,6 +699,7 @@ class Manifest:
                 else:
                     rebuilt.add(name, existing[name])
             self._doc["files"] = rebuilt
+        self._invalidate()
 
     def get_scratchpad(self, tab: str = "shared") -> str:
         return str(self._doc.get("scratchpads", {}).get(tab, ""))
@@ -661,6 +708,12 @@ class Manifest:
         if "scratchpads" not in self._doc:
             self._doc.add("scratchpads", tomlkit.table())
         self._doc["scratchpads"][tab] = content
+        self._invalidate()
+
+    def delete_scratchpad(self, tab: str) -> None:
+        if "scratchpads" in self._doc and tab in self._doc["scratchpads"]:
+            del self._doc["scratchpads"][tab]
+            self._invalidate()
 
     @property
     def doc_content(self) -> str:
@@ -673,6 +726,7 @@ class Manifest:
             self._doc.add("doc", table)
         else:
             self._doc["doc"]["content"] = content
+        self._invalidate()
 
     def set_handoff(self, handoff: Handoff) -> None:
         table = tomlkit.table()
@@ -684,12 +738,16 @@ class Manifest:
             arr.extend(handoff.dirty_files)
             table.add("dirty_files", arr)
         table.add("summary", handoff.summary)
+        if handoff.wip_ref:
+            table.add("wip_ref", handoff.wip_ref)
         table.add("created_at", handoff.created_at or _now())
         self._doc["handoff"] = table
+        self._invalidate()
 
     def clear_handoff(self) -> None:
         if "handoff" in self._doc:
             del self._doc["handoff"]
+            self._invalidate()
 
     # -- serialization ------------------------------------------------------
     def render(self) -> str:

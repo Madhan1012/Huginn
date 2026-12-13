@@ -16,7 +16,7 @@ from huginn.core.manifest import Manifest
 
 _TASK_FIELDS = (
     "title", "status", "device", "tags", "file",
-    "assignee", "priority", "due", "recurrence",
+    "assignee", "priority", "due", "recurrence", "cmd",
 )
 
 
@@ -107,9 +107,12 @@ def merge_manifests(
             file=oth_task.file, assignee=oth_task.assignee,
             priority=oth_task.priority, due=oth_task.due,
             recurrence=oth_task.recurrence, recurrence_of=oth_task.recurrence_of,
+            cmd=oth_task.cmd,
             subtasks=[s.title for s in oth_task.subtasks] or None,
             created_at=oth_task.created_at,
         )
+        if oth_task.status != "todo":
+            cur_m.update_task(new.id, status=oth_task.status)
         for i, sub in enumerate(oth_task.subtasks, start=1):
             if sub.done:
                 cur_m.set_subtask_done(new.id, i)
@@ -190,9 +193,7 @@ def merge_manifests(
         )
         if merged != cur_data.scratchpads.get(tab):
             if merged is None:
-                doc = cur_m._doc  # noqa: SLF001
-                if "scratchpads" in doc and tab in doc["scratchpads"]:
-                    del doc["scratchpads"][tab]
+                cur_m.delete_scratchpad(tab)
             else:
                 cur_m.set_scratchpad(tab, merged)
 
@@ -210,7 +211,8 @@ def merge_manifests(
 
     def _handoff_key(h):
         return None if h is None else (
-            h.source_device, h.target_device, h.branch, h.summary, tuple(h.dirty_files)
+            h.source_device, h.target_device, h.branch, h.summary,
+            tuple(h.dirty_files), h.wip_ref,
         )
 
     merged_handoff = _three_way(

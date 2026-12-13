@@ -20,6 +20,7 @@ class HardwareProfile:
     gpu_vendor: str | None = None
     gpu_model: str = ""
     vram_gb: float = 0.0
+    gpu_count: int = 0
     is_headless: bool = False
     is_ssh: bool = False
 
@@ -47,7 +48,7 @@ def normalize_os(system: str) -> str:
 
 def detect_headless(os_name: str, env: Mapping[str, str], release: str = "") -> bool:
     if os_name != "linux":
-        return False
+        return detect_ssh(env) and not env.get("DISPLAY") and not env.get("WAYLAND_DISPLAY")
     is_wsl = "microsoft" in release.lower() or "WSL_DISTRO_NAME" in env
     if is_wsl:
         return False
@@ -94,6 +95,7 @@ def probe_hardware(
         gpu_vendor=gpu.vendor,
         gpu_model=gpu.model,
         vram_gb=gpu.vram_gb,
+        gpu_count=gpu.count,
         is_headless=detect_headless(resolved_os, environ, release or platform.release()),
         is_ssh=detect_ssh(environ),
     )

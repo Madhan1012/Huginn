@@ -48,6 +48,7 @@ from huginn.cli.commands.tasks import (
     done_command,
     edit_command,
     list_command,
+    run_command,
     start_command,
     subtask_command,
 )
@@ -56,7 +57,7 @@ from huginn.cli.commands.ui import ui_command
 
 app = typer.Typer(
     name="huginn",
-    help="Git-native, local-first project studio (Phase 1: core engine & CLI).",
+    help="Git-native, local-first project studio for multi-device workflows.",
     no_args_is_help=True,
     invoke_without_command=True,
 )
@@ -98,6 +99,7 @@ app.command("edit")(edit_command)
 app.command("delete")(delete_command)
 app.command("archive")(archive_command)
 app.command("subtask")(subtask_command)
+app.command("run")(run_command)
 app.command("search")(search_command)
 app.command("undo")(undo_command)
 app.command("open")(open_command)

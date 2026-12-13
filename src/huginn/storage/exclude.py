@@ -20,8 +20,24 @@ def git_dir(repo_root: Path) -> Path | None:
 
 
 def exclude_path(repo_root: Path) -> Path | None:
-    directory = git_dir(repo_root)
-    return directory / "info" / "exclude" if directory else None
+    from huginn.git.repo import run_git
+
+    root = Path(repo_root)
+    git_out = run_git(root, ["rev-parse", "--git-path", "info/exclude"])
+    if git_out and git_out.strip():
+        candidate = Path(git_out.strip())
+        return candidate if candidate.is_absolute() else (root / candidate)
+    directory = git_dir(root)
+    if directory is None:
+        return None
+    commondir = directory / "commondir"
+    if commondir.is_file():
+        rel = commondir.read_text(encoding="utf-8", errors="replace").strip()
+        if rel:
+            base = Path(rel)
+            common = base if base.is_absolute() else (directory / base).resolve()
+            return common / "info" / "exclude"
+    return directory / "info" / "exclude"
 
 
 def is_excluded(repo_root: Path) -> bool:

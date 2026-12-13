@@ -72,20 +72,28 @@ def _write_tree(paths: WorkspacePaths) -> str:
                 pass
 
 
-def commit_shadow(paths: WorkspacePaths, message: str) -> str:
+def commit_shadow(
+    paths: WorkspacePaths,
+    message: str,
+    *,
+    extra_parents: list[str] | None = None,
+) -> str:
     """Commit current shadow files to REF if the tree changed. Returns SHA."""
     root = paths.repo_root
     if not paths.manifest_path.is_file():
         raise ShadowError(f"shadow manifest missing: {paths.manifest_path}")
     tree = _write_tree(paths)
     parent = _resolve(root, REF)
-    if parent:
+    extras = [p for p in (extra_parents or []) if p and p != parent]
+    if parent and not extras:
         parent_tree = git.run_git(root, ["rev-parse", f"{REF}^{{tree}}"])
         if parent_tree and parent_tree.strip() == tree:
             return parent
     args = ["commit-tree", tree]
     if parent:
         args += ["-p", parent]
+    for extra in extras:
+        args += ["-p", extra]
     args += ["-m", message]
     sha = git.run_git(root, args, timeout=10.0)
     if not sha:
@@ -126,21 +134,25 @@ def _materialize_assets(paths: WorkspacePaths, ref: str, *, prune: bool = True) 
                 if arc not in wanted:
                     stale.unlink()
     for arcpath in sorted(wanted):
-        blob = git.run_git(root, ["show", f"{ref}:{arcpath}"])
+        blob = git.run_git_bytes(root, ["show", f"{ref}:{arcpath}"], timeout=10.0)
+        if blob is None:
+            continue
         target = paths.assets_dir / arcpath[len(".tasks.assets/"):]
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((blob or "").encode())
+        target.write_bytes(blob)
 
 
 def _push_ref(paths: WorkspacePaths) -> bool:
+    remote = git.resolve_remote(paths.repo_root)
     return git.git_ok(
-        paths.repo_root, ["push", "origin", f"{REF}:{REF}"], timeout=15.0
+        paths.repo_root, ["push", remote, f"{REF}:{REF}"], timeout=15.0
     )
 
 
 def _fetch_ref(paths: WorkspacePaths) -> bool:
+    remote = git.resolve_remote(paths.repo_root)
     return git.git_ok(
-        paths.repo_root, ["fetch", "origin", f"{REF}:{REMOTE_REF}"], timeout=15.0
+        paths.repo_root, ["fetch", remote, f"{REF}:{REMOTE_REF}"], timeout=15.0
     )
 
 
@@ -162,31 +174,46 @@ def shadow_handoff(
     summary: str = "",
     include_dirty: bool = False,
     push: bool = True,
+    wip: bool = False,
 ) -> dict:
     from huginn.core.manifest import Manifest
-    from huginn.git.handoff import _capture
+    from huginn.core.persist import resolve_profile_alias
+    from huginn.git.handoff import _capture, _create_wip_snapshot
+    from huginn.git.handoff import _refresh as handoff_refresh
 
     if not paths.manifest_path.is_file():
         raise ShadowError("shadow manifest missing - run `huginn init --shadow` first")
     manifest = Manifest.load(paths.manifest_path)
-    handoff = _capture(paths, manifest, target, summary, include_dirty)
+    profile, alias = resolve_profile_alias(paths, manifest.to_data())
+    branch_now = git.current_branch(paths.repo_root) or ""
+    wip_ref = _create_wip_snapshot(paths, branch_now) if wip else None
+    handoff = _capture(
+        paths, manifest, target, summary, include_dirty,
+        profile=profile, alias=alias, wip_ref=wip_ref,
+    )
     manifest.set_handoff(handoff)
     manifest.save()
     sha = commit_shadow(paths, f"huginn: handoff to {target}")
     pushed = False
     if push:
-        if not git.git_has_remote(paths.repo_root):
+        remote = git.resolve_remote(paths.repo_root)
+        if not git.git_has_remote(paths.repo_root, remote):
             raise ShadowError(
-                "handoff committed to refs/huginn/main locally but no 'origin' "
+                f"handoff committed to refs/huginn/main locally but no '{remote}' "
                 "remote exists to push to - add one or push manually"
             )
         pushed = _push_ref(paths)
         if not pushed:
             raise ShadowError(
                 "shadow handoff committed locally but push failed - "
-                f"push manually: git push origin {REF}:{REF}"
+                f"push manually: git push {remote} {REF}:{REF}"
             )
-    _refresh(paths)
+        if wip_ref:
+            if not git.git_ok(
+                paths.repo_root, ["push", "-f", remote, f"{wip_ref}:{wip_ref}"], timeout=15.0
+            ):
+                raise ShadowError(f"shadow handoff pushed, but pushing WIP ref {wip_ref} failed")
+    handoff_refresh(paths, Manifest.load(paths.manifest_path), profile=profile, alias=alias)
     return {
         "mode": "shadow",
         "ref": REF,
@@ -197,6 +224,7 @@ def shadow_handoff(
             "branch": handoff.branch,
             "summary": handoff.summary,
             "dirty_files": list(handoff.dirty_files),
+            "wip_ref": handoff.wip_ref,
         },
         "committed": True,
         "pushed": pushed,
@@ -265,31 +293,37 @@ def _try_shadow_merge(paths: WorkspacePaths, local: str, remote: str) -> bool:
         )
     paths.manifest_path.write_text(merged_text, encoding="utf-8", newline="\n")
     _materialize_assets(paths, REMOTE_REF, prune=False)
-    commit_shadow(paths, "huginn: shadow merge")
+    commit_shadow(paths, "huginn: shadow merge", extra_parents=[remote])
     return True
 
 
-def shadow_resume(paths: WorkspacePaths, *, pull: bool = True) -> dict:
+def shadow_resume(paths: WorkspacePaths, *, pull: bool = True, wip: bool = False) -> dict:
     pulled = False
     if pull:
         pulled = bool(_fetch_and_materialize(paths)["pulled"])
     if not paths.manifest_path.is_file():
         raise ShadowError("no shadow manifest yet - run `huginn init --shadow` first")
     from huginn.core.manifest import Manifest
+    from huginn.git.handoff import _apply_wip_snapshot
 
     data = Manifest.load(paths.manifest_path).to_data()
+    wip_applied = False
+    if wip and data.handoff and data.handoff.wip_ref:
+        wip_applied = _apply_wip_snapshot(paths, data.handoff.wip_ref, pull=pull)
     _refresh(paths)
     h = data.handoff
     return {
         "mode": "shadow",
         "pulled": pulled,
         "checked_out": False,  # working branch is untouched in shadow mode
+        "wip_applied": wip_applied,
         "branch": git.current_branch(paths.repo_root),
         "handoff": (
             {
                 "source_device": h.source_device, "target_device": h.target_device,
                 "branch": h.branch, "summary": h.summary,
                 "dirty_files": list(h.dirty_files),
+                "wip_ref": h.wip_ref,
             }
             if h else None
         ),

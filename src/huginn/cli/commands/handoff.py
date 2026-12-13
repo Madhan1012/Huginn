@@ -31,6 +31,7 @@ def handoff_command(
     summary: str = typer.Option("", "-m", "--message", help="Handoff summary."),
     no_push: bool = typer.Option(False, "--no-push", help="Commit locally, do not push."),
     include_dirty: bool = typer.Option(False, "--include-dirty", help="Record dirty files."),
+    wip: bool = typer.Option(False, "--wip", help="Snapshot & push uncommitted code to WIP ref."),
 ) -> None:
     state = state_from_ctx(ctx)
     paths = resolve_paths(state)
@@ -38,17 +39,19 @@ def handoff_command(
     result = _run(
         lambda: perform_handoff(
             paths, target=to, summary=summary,
-            include_dirty=include_dirty, push=not no_push,
+            include_dirty=include_dirty, push=not no_push, wip=wip,
         ),
         state,
     )
     h = result["handoff"]
-    text = (
-        f"handoff: {h['source_device']} -> {h['target_device']} on {h['branch']}\n"
-        f"summary: {h['summary'] or '(none)'}\n"
-        f"committed: {result['committed']}  pushed: {result['pushed']}"
-    )
-    emit(state, result, text)
+    lines = [
+        f"handoff: {h['source_device']} -> {h['target_device']} on {h['branch']}",
+        f"summary: {h['summary'] or '(none)'}",
+        f"committed: {result['committed']}  pushed: {result['pushed']}",
+    ]
+    if h.get("wip_ref"):
+        lines.append(f"wip: {h['wip_ref']}")
+    emit(state, result, "\n".join(lines))
 
 
 def resume_command(
@@ -57,15 +60,18 @@ def resume_command(
     no_checkout: bool = typer.Option(
         False, "--no-checkout", help="Do not check out handoff branch."
     ),
+    wip: bool = typer.Option(False, "--wip", help="Fetch and apply WIP snapshot to working tree."),
 ) -> None:
     state = state_from_ctx(ctx)
     paths = resolve_paths(state)
     load_manifest(paths)  # fail cleanly when uninitialized, before any git work
     result = _run(
-        lambda: perform_resume(paths, pull=not no_pull, checkout=not no_checkout),
+        lambda: perform_resume(paths, pull=not no_pull, checkout=not no_checkout, wip=wip),
         state,
     )
     lines = [f"resumed on branch {result.get('branch')} (pulled: {result.get('pulled')})"]
+    if result.get("wip_applied"):
+        lines.append("wip: applied uncommitted snapshot to working tree")
     h = result.get("handoff")
     if h:
         lines.append(f"handoff: {h['source_device']} -> {h['target_device']}: {h['summary']}")

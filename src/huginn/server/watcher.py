@@ -88,9 +88,11 @@ async def run_watcher(state: HuginnState, broadcaster: SSEBroadcaster) -> None:
     paths = state.paths
     watch_filter = _watch_filter(paths)
     async for changes in awatch(
-        str(paths.repo_root), watch_filter=watch_filter, recursive=True
+        str(paths.repo_root),
+        watch_filter=watch_filter,
+        recursive=True,
+        debounce=int(DEBOUNCE_S * 1000),
     ):
-        await asyncio.sleep(DEBOUNCE_S)
         changed = {Path(p) for _kind, p in changes}
         manifest_path = paths.manifest_path
         events = classify_changes(changed, paths)
@@ -98,7 +100,7 @@ async def run_watcher(state: HuginnState, broadcaster: SSEBroadcaster) -> None:
             content = manifest_path.read_bytes()
             if should_suppress(state, content):
                 continue
-            error = refresh_after_external_change(state)
+            error = await asyncio.to_thread(refresh_after_external_change, state)
             payload: dict = {"error": error} if error else {}
             broadcaster.publish("manifest_updated", payload)
             events = [e for e in events if e != "manifest_updated"]

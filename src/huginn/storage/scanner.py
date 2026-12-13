@@ -48,16 +48,38 @@ def _is_ignored(spec: pathspec.PathSpec | None, rel_posix: str, is_dir: bool) ->
     return spec.match_file(rel_posix + ("/" if is_dir else "")) or spec.match_file(rel_posix)
 
 
+def _is_ignored_multi(
+    specs: list[tuple[str, pathspec.PathSpec]], rel_posix: str, is_dir: bool
+) -> bool:
+    for base_prefix, spec in specs:
+        sub_rel = rel_posix[len(base_prefix):] if base_prefix else rel_posix
+        if _is_ignored(spec, sub_rel, is_dir):
+            return True
+    return False
+
+
 def collect_entries(
     root: Path, spec: pathspec.PathSpec | None = None
 ) -> dict[str, tuple[int, int, bool]]:
-    """Map rel-posix-path -> (size, mtime_ns, is_dir), pruning ignored dirs."""
+    """Map rel-posix-path -> (size, mtime_ns, is_dir), pruning ignored dirs.
+
+    Supports nested .gitignore files by stacking per-directory specs as we descend.
+    """
     root = Path(root)
-    spec = spec if spec is not None else load_ignore_spec(root)
+    root_spec = spec if spec is not None else load_ignore_spec(root)
+    initial_specs: list[tuple[str, pathspec.PathSpec]] = (
+        [("", root_spec)] if root_spec is not None else []
+    )
     entries: dict[str, tuple[int, int, bool]] = {}
-    stack: list[tuple[Path, str]] = [(root, "")]
+    stack: list[tuple[Path, str, list[tuple[str, pathspec.PathSpec]]]] = [
+        (root, "", initial_specs)
+    ]
     while stack:
-        dir_path, prefix = stack.pop()
+        dir_path, prefix, active_specs = stack.pop()
+        if prefix:
+            nested = load_ignore_spec(dir_path)
+            if nested is not None:
+                active_specs = [*active_specs, (prefix, nested)]
         try:
             scandir = os.scandir(dir_path)
         except OSError:
@@ -80,7 +102,7 @@ def collect_entries(
                         continue
                 if entry.name in ALWAYS_SKIP and not prefix:
                     continue
-                if _is_ignored(spec, rel, is_dir):
+                if _is_ignored_multi(active_specs, rel, is_dir):
                     continue
                 if is_dir:
                     # Directory size/mtime are volatile (they settle
@@ -92,7 +114,7 @@ def collect_entries(
                 else:
                     entries[rel] = (stat.st_size, stat.st_mtime_ns, is_dir)
                 if is_dir:
-                    stack.append((Path(entry.path), f"{rel}/"))
+                    stack.append((Path(entry.path), f"{rel}/", active_specs))
     return entries
 
 
@@ -195,12 +217,15 @@ def _handoff_json(manifest_data) -> str:
     handoff = manifest_data.handoff
     if handoff is None:
         return ""
-    return json.dumps({
+    payload: dict[str, object] = {
         "source_device": handoff.source_device,
         "target_device": handoff.target_device,
         "branch": handoff.branch,
         "summary": handoff.summary,
-    })
+    }
+    if handoff.wip_ref:
+        payload["wip_ref"] = handoff.wip_ref
+    return json.dumps(payload)
 
 
 def refresh_tasks_only(paths, manifest_data, *, profile=None, matched_alias=None,

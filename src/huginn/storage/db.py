@@ -40,7 +40,10 @@ CREATE TABLE IF NOT EXISTS tasks_index (
     file_path TEXT,
     tags_json TEXT,
     runnable_here INTEGER,
-    updated_at TEXT
+    updated_at TEXT,
+    assignee TEXT,
+    priority TEXT,
+    due TEXT
 );
 CREATE TABLE IF NOT EXISTS device_cache (
     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -51,6 +54,7 @@ CREATE TABLE IF NOT EXISTS device_cache (
     gpu_vendor TEXT,
     gpu_model TEXT,
     vram_gb REAL,
+    gpu_count INTEGER DEFAULT 0,
     is_headless INTEGER,
     matched_alias TEXT,
     probed_at REAL
@@ -76,8 +80,15 @@ def init_schema(conn: sqlite3.Connection) -> None:
     columns = {
         row[1] for row in conn.execute("PRAGMA table_info(tasks_index)").fetchall()
     }
-    if columns and "updated_at" not in columns:
-        conn.execute("ALTER TABLE tasks_index ADD COLUMN updated_at TEXT")
+    if columns:
+        for col in ("updated_at", "assignee", "priority", "due"):
+            if col not in columns:
+                conn.execute(f"ALTER TABLE tasks_index ADD COLUMN {col} TEXT")
+    dev_cols = {
+        row[1] for row in conn.execute("PRAGMA table_info(device_cache)").fetchall()
+    }
+    if dev_cols and "gpu_count" not in dev_cols:
+        conn.execute("ALTER TABLE device_cache ADD COLUMN gpu_count INTEGER DEFAULT 0")
     conn.execute(
         "INSERT INTO meta(key, value) VALUES('schema_version', ?) "
         "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -122,17 +133,17 @@ def save_device_cache(
 ) -> None:
     conn.execute(
         "INSERT INTO device_cache(id, hostname, os, arch, ram_gb, gpu_vendor, "
-        "gpu_model, vram_gb, is_headless, matched_alias, probed_at) "
-        "VALUES(1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+        "gpu_model, vram_gb, gpu_count, is_headless, matched_alias, probed_at) "
+        "VALUES(1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
         "ON CONFLICT(id) DO UPDATE SET hostname=excluded.hostname, os=excluded.os, "
         "arch=excluded.arch, ram_gb=excluded.ram_gb, gpu_vendor=excluded.gpu_vendor, "
         "gpu_model=excluded.gpu_model, vram_gb=excluded.vram_gb, "
-        "is_headless=excluded.is_headless, matched_alias=excluded.matched_alias, "
-        "probed_at=excluded.probed_at",
+        "gpu_count=excluded.gpu_count, is_headless=excluded.is_headless, "
+        "matched_alias=excluded.matched_alias, probed_at=excluded.probed_at",
         (
             profile.hostname, profile.os, profile.arch, profile.ram_gb,
             profile.gpu_vendor, profile.gpu_model, profile.vram_gb,
-            1 if profile.is_headless else 0, matched_alias, time.time(),
+            profile.gpu_count, 1 if profile.is_headless else 0, matched_alias, time.time(),
         ),
     )
     conn.commit()
@@ -141,9 +152,15 @@ def save_device_cache(
 def load_device_cache(
     conn: sqlite3.Connection,
 ) -> tuple[HardwareProfile, str | None, float] | None:
+    import os
+
+    from huginn.hardware.probe import detect_ssh
+
     row = conn.execute("SELECT * FROM device_cache WHERE id = 1").fetchone()
     if row is None:
         return None
+    keys = row.keys()
+    gpu_count = int(row["gpu_count"] or 0) if "gpu_count" in keys else 0
     profile = HardwareProfile(
         hostname=row["hostname"] or "",
         os=row["os"] or "",
@@ -152,8 +169,9 @@ def load_device_cache(
         gpu_vendor=row["gpu_vendor"],
         gpu_model=row["gpu_model"] or "",
         vram_gb=float(row["vram_gb"] or 0.0),
+        gpu_count=gpu_count,
         is_headless=bool(row["is_headless"]),
-        is_ssh=False,  # SSH/headless-via-env is re-derived cheaply at runtime
+        is_ssh=detect_ssh(os.environ),
     )
     return profile, row["matched_alias"], float(row["probed_at"] or 0.0)
 
@@ -170,6 +188,7 @@ def rebuild_tasks_index(
             t.id, t.title, t.status, t.device, t.file,
             json.dumps(list(t.tags)), 1 if runnable.get(t.id, False) else 0,
             t.updated_at.isoformat() if t.updated_at else None,
+            t.assignee, t.priority, t.due.isoformat() if t.due else None,
         )
         for t in tasks
     ]
@@ -177,6 +196,7 @@ def rebuild_tasks_index(
         conn.execute("DELETE FROM tasks_index")
         conn.executemany(
             "INSERT INTO tasks_index(id, title, status, device, file_path, "
-            "tags_json, runnable_here, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "tags_json, runnable_here, updated_at, assignee, priority, due) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             rows,
         )

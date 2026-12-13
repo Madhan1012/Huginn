@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "huginn"
 version = "0.1.0"
-description = "Git-native, local-first project studio CLI (Phase 1: core engine & CLI)"
+description = "Git-native, local-first project studio CLI, Web Studio, and TUI"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

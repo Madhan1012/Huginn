@@ -42,6 +42,7 @@ class HuginnApp(App):
         Binding("a", "focus_add", "Add task"),
         Binding("f", "toggle_filter", "This device / all"),
         Binding("/", "focus_search", "Search"),
+        Binding("r", "reload_files", "Reload files"),
     ]
 
     def __init__(self, paths: WorkspacePaths) -> None:
@@ -97,12 +98,49 @@ class HuginnApp(App):
         yield Input(placeholder="New task title… (Enter to add)", id="add-input")
         yield Input(placeholder="Search tasks… (Enter to filter)", id="search-input")
 
+    def _file_paths(self) -> list[str]:
+        if self.paths.db_path.is_file():
+            conn = storage_db.connect(self.paths.db_path)
+            try:
+                rows = conn.execute(
+                    "SELECT path FROM files WHERE is_dir = 0 ORDER BY path"
+                ).fetchall()
+                if rows:
+                    return [str(r[0]) for r in rows]
+            except Exception:
+                pass
+            finally:
+                conn.close()
+        return [
+            p for p, (_s, _m, is_dir) in sorted(collect_entries(self.paths.repo_root).items())
+            if not is_dir
+        ]
+
     def on_mount(self) -> None:
         self._load()
+        self.refresh_files()
         self.refresh_all()
         self.query_one("#task-list", ListView).focus()
 
     # -- rendering ----------------------------------------------------------
+    def refresh_files(self) -> None:
+        assert self._manifest is not None
+        data = self._manifest.to_data()
+        counts: dict[str, int] = {}
+        for t in data.tasks:
+            if t.file:
+                counts[t.file] = counts.get(t.file, 0) + 1
+        files_view = self.query_one("#files", ListView)
+        files_view.clear()
+        for path in self._file_paths():
+            badges = []
+            if path in data.file_notes:
+                badges.append("note")
+            if counts.get(path):
+                badges.append(f"t{counts[path]}")
+            label = path + (f"  [{','.join(badges)}]" if badges else "")
+            files_view.append(ListItem(Static(label)))
+
     def refresh_all(self) -> None:
         assert self._manifest is not None
         data = self._manifest.to_data()
@@ -114,23 +152,6 @@ class HuginnApp(App):
             header += f"   HANDOFF {data.handoff.source_device}->{data.handoff.target_device}"
         self.query_one("#header", Static).update(header)
 
-        counts: dict[str, int] = {}
-        for t in data.tasks:
-            if t.file:
-                counts[t.file] = counts.get(t.file, 0) + 1
-        files_view = self.query_one("#files", ListView)
-        files_view.clear()
-        for path in sorted(collect_entries(self.paths.repo_root)):
-            if path.endswith("/"):
-                continue
-            badges = []
-            if path in data.file_notes:
-                badges.append("note")
-            if counts.get(path):
-                badges.append(f"t{counts[path]}")
-            label = path + (f"  [{','.join(badges)}]" if badges else "")
-            files_view.append(ListItem(Static(label)))
-
         tasks_view = self.query_one("#task-list", ListView)
         tasks_view.clear()
         self._visible_ids = []
@@ -138,6 +159,11 @@ class HuginnApp(App):
             self._visible_ids.append(t.id)
             mark = "x" if t.status == "done" else ("~" if t.status == "in_progress" else " ")
             tasks_view.append(ListItem(Static(f"[{mark}] {t.id} {t.title}  ({t.device})")))
+
+    def action_reload_files(self) -> None:
+        self._load()
+        self.refresh_files()
+        self.refresh_all()
 
     def _persist(self) -> None:
         assert self._manifest is not None

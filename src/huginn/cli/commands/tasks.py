@@ -32,6 +32,7 @@ def _task_dict(task) -> dict:
         "assignee": task.assignee, "priority": task.priority,
         "due": str(task.due) if task.due else None,
         "recurrence": task.recurrence,
+        "cmd": task.cmd,
         "subtasks": [
             {"title": s.title, "done": s.done} for s in task.subtasks
         ],
@@ -65,6 +66,7 @@ def add_command(
     due: str | None = typer.Option(None, "--due", help="Due date YYYY-MM-DD."),
     every: str | None = typer.Option(None, "--every", help="day | week | month (recurring)."),
     template: str | None = typer.Option(None, "--template", help="bug | feature | research."),
+    cmd: str | None = typer.Option(None, "--cmd", help="Shell command for `huginn run`."),
     subtask: list[str] = SubtaskOption,
 ) -> None:
     state = state_from_ctx(ctx)
@@ -97,7 +99,7 @@ def add_command(
         task = manifest.add_task(
             title, device=device or "@any", tags=final_tags, file=file,
             assignee=assignee, priority=priority, due=due,
-            recurrence=every, subtasks=final_subtasks or None,
+            recurrence=every, cmd=cmd, subtasks=final_subtasks or None,
         )
     except ManifestValidationError as exc:
         fail(str(exc))
@@ -189,6 +191,8 @@ def edit_command(
     due: str | None = typer.Option(None, "--due"),
     clear_due: bool = typer.Option(False, "--clear-due"),
     status: str | None = typer.Option(None, "--status"),
+    cmd: str | None = typer.Option(None, "--cmd"),
+    clear_cmd: bool = typer.Option(False, "--clear-cmd"),
 ) -> None:
     state = state_from_ctx(ctx)
     paths = resolve_paths(state)
@@ -215,6 +219,10 @@ def edit_command(
         changes["due"] = due
     if status is not None:
         changes["status"] = status
+    if clear_cmd:
+        changes["cmd"] = None
+    elif cmd is not None:
+        changes["cmd"] = cmd
     if not changes:
         fail("nothing to change - pass at least one --option")
     try:
@@ -318,3 +326,41 @@ def subtask_command(
         {"title": s.title, "done": s.done}
         for s in manifest.get_task(resolved).subtasks  # type: ignore[union-attr]
     ]}, text)
+
+
+def run_command(
+    ctx: typer.Context,
+    task_id: str = typer.Argument(..., help="Task ID or short number."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Print command & predicate verdict."),
+) -> None:
+    import subprocess
+
+    state = state_from_ctx(ctx)
+    paths = resolve_paths(state)
+    manifest = load_manifest(paths)
+    resolved = resolve_ref(manifest, task_id)
+    task = manifest.get_task(resolved)
+    assert task is not None
+    if not task.cmd:
+        fail(f"task {task.id} has no `cmd` configured (set one with --cmd)")
+    data = manifest.to_data()
+    profile, alias = current_profile(paths, state, data)
+    ok = runnable_here(task.device, profile, matched_alias=alias, devices=data.devices)
+    if dry_run:
+        payload = {
+            "id": task.id,
+            "cmd": task.cmd,
+            "device": task.device,
+            "runnable_here": ok,
+        }
+        verdict = "runnable" if ok else f"blocked (predicate {task.device} does not match)"
+        emit(state, payload, f"{task.id} [{verdict}]: {task.cmd}")
+        return
+    if not ok:
+        fail(
+            f"task {task.id} requires {task.device}, which does not match this device "
+            f"({alias or profile.hostname})"
+        )
+    proc = subprocess.run(task.cmd, shell=True, cwd=str(paths.repo_root), check=False)
+    if proc.returncode != 0:
+        raise typer.Exit(code=proc.returncode)

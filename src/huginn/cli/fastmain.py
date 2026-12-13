@@ -18,6 +18,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 _VALUE_OPTIONS = {"--repo", "--device"}
+_BUILTIN_ALIASES = {
+    "st": "status",
+    "ls": "list",
+    "new": "add",
+    "fin": "done",
+    "did": "done",
+}
 
 
 def _parse_global(argv: list[str]):
@@ -243,7 +250,7 @@ def _fast_add(repo, device, json_flag, rest) -> bool:
     parsed = _parse_opts(
         rest,
         {"--device", "--file", "--assignee", "--priority", "--due",
-         "--every", "--template", "--tag", "--subtask"},
+         "--every", "--template", "--cmd", "--tag", "--subtask"},
         {"--json"},
     )
     if parsed is None:
@@ -299,7 +306,7 @@ def _fast_add(repo, device, json_flag, rest) -> bool:
         task = manifest.add_task(
             positionals[0], device=last("--device") or "@any", tags=tags,
             file=last("--file"), assignee=last("--assignee"), priority=priority,
-            due=due, recurrence=every, subtasks=subtasks or None,
+            due=due, recurrence=every, cmd=last("--cmd"), subtasks=subtasks or None,
         )
     except (ManifestValidationError, ValueError):
         return False  # Typer path prints the clean error; nothing saved yet
@@ -424,8 +431,8 @@ def _fast_edit(repo, device, json_flag, rest) -> bool:
     parsed = _parse_opts(
         rest,
         {"--title", "--device", "--tag", "--file", "--assignee",
-         "--priority", "--due", "--status"},
-        {"--clear-assignee", "--clear-due", "--json"},
+         "--priority", "--due", "--status", "--cmd"},
+        {"--clear-assignee", "--clear-due", "--clear-cmd", "--json"},
     )
     if parsed is None:
         return False
@@ -439,7 +446,7 @@ def _fast_edit(repo, device, json_flag, rest) -> bool:
     changes: dict = {}
     for opt, field in (("--title", "title"), ("--device", "device"), ("--file", "file"),
                        ("--assignee", "assignee"), ("--priority", "priority"),
-                       ("--due", "due"), ("--status", "status")):
+                       ("--due", "due"), ("--status", "status"), ("--cmd", "cmd")):
         if last(opt) is not None:
             changes[field] = last(opt)
     if values["--tag"]:
@@ -448,6 +455,8 @@ def _fast_edit(repo, device, json_flag, rest) -> bool:
         changes["assignee"] = None
     if "--clear-due" in flags:
         changes["due"] = None
+    if "--clear-cmd" in flags:
+        changes["cmd"] = None
     if not changes:
         return False
     paths, manifest = _load(repo)
@@ -705,6 +714,12 @@ def _try_fast(argv: list[str]) -> bool:
 
         print(f"huginn {__version__}")
         return True
+    if device is None:
+        from huginn.core.user_config import get_config
+
+        device = get_config("device")
+    if command is not None:
+        command = _BUILTIN_ALIASES.get(command, command)
     rest = argv[cmd_index + 1:] if command else []
     try:
         if command == "status":
@@ -746,6 +761,15 @@ def _try_fast(argv: list[str]) -> bool:
 
 def main() -> None:
     argv = sys.argv[1:]
+    try:
+        from huginn.core.user_config import expand_alias
+
+        expanded = expand_alias(argv)
+        if expanded != argv:
+            argv = expanded
+            sys.argv = [sys.argv[0], *argv]
+    except Exception:
+        pass
     try:
         if _try_fast(argv):
             return

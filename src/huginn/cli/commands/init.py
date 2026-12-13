@@ -24,23 +24,45 @@ _STACK_MARKERS: dict[str, tuple[str, ...]] = {
 }
 
 
-def detect_stack(root: Path) -> list[str]:
+def detect_stack(root: Path, max_depth: int = 5) -> list[str]:
+    import os
+
+    from huginn.storage.scanner import ALWAYS_SKIP, _is_ignored, load_ignore_spec
+
     root = Path(root)
     found = [
         name for name, markers in _STACK_MARKERS.items()
         if any((root / marker).is_file() for marker in markers)
     ]
-    # CUDA sources anywhere shallow in the tree (bounded walk).
-    for pattern in ("*.cu", "*.cuh"):
-        hit = False
-        for path in root.rglob(pattern):
-            if ".git" in path.parts or "__tasks__" in path.parts:
-                continue
-            hit = True
-            break
-        if hit:
-            found.append("cuda")
-            break
+    # CUDA sources anywhere shallow in the tree (gitignore-pruned, depth-capped).
+    spec = load_ignore_spec(root)
+    stack: list[tuple[Path, str, int]] = [(root, "", 0)]
+    cuda_found = False
+    while stack and not cuda_found:
+        dir_path, prefix, depth = stack.pop()
+        try:
+            scandir = os.scandir(dir_path)
+        except OSError:
+            continue
+        with scandir:
+            for entry in scandir:
+                if entry.name in ALWAYS_SKIP and not prefix:
+                    continue
+                rel = f"{prefix}{entry.name}"
+                try:
+                    is_dir = entry.is_dir(follow_symlinks=False)
+                except OSError:
+                    continue
+                if _is_ignored(spec, rel, is_dir):
+                    continue
+                if is_dir:
+                    if depth < max_depth:
+                        stack.append((Path(entry.path), f"{rel}/", depth + 1))
+                elif entry.name.endswith((".cu", ".cuh")):
+                    cuda_found = True
+                    break
+    if cuda_found:
+        found.append("cuda")
     return found
 
 

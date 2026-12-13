@@ -97,7 +97,8 @@ def load_fast_view(
             return None
         rows = conn.execute(
             "SELECT id, title, status, device, file_path, tags_json, runnable_here, "
-            "updated_at FROM tasks_index ORDER BY CAST(substr(id, 5) AS INTEGER), id"
+            "updated_at, assignee, priority, due "
+            "FROM tasks_index ORDER BY CAST(substr(id, 5) AS INTEGER), id"
         ).fetchall()
         project_name = storage_db.get_meta(conn, "project_name") or paths.repo_root.name
         handoff_raw = storage_db.get_meta(conn, "handoff_json") or ""
@@ -118,6 +119,7 @@ def load_fast_view(
         tasks.append(Task(
             id=row["id"], title=row["title"], status=row["status"],
             device=row["device"], tags=[str(t) for t in tags], file=row["file_path"],
+            assignee=row["assignee"], priority=row["priority"], due=row["due"],
             updated_at=updated_at,
         ))
         runnable[row["id"]] = bool(row["runnable_here"])

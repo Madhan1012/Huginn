@@ -63,6 +63,7 @@ class Task:
     subtasks: list[Subtask] = field(default_factory=list)
     recurrence: str | None = None
     recurrence_of: str | None = None
+    cmd: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -91,6 +92,7 @@ class Handoff:
     summary: str
     created_at: datetime | None = None
     dirty_files: list[str] = field(default_factory=list)
+    wip_ref: str | None = None
 
 
 @dataclass

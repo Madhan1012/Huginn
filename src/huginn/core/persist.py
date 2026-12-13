@@ -39,6 +39,7 @@ def task_dict(task: Task) -> dict:
         "assignee": task.assignee, "priority": task.priority,
         "due": str(task.due) if task.due else None,
         "recurrence": task.recurrence,
+        "cmd": task.cmd,
         "subtasks": [{"title": s.title, "done": s.done} for s in task.subtasks],
     }
 
@@ -74,12 +75,37 @@ def resolve_profile_alias(
     return profile, alias
 
 
+MAX_UNDO_DEPTH = 20
+
+
 def undo_journal_path(paths: WorkspacePaths) -> Path:
-    return paths.cache_dir / "undo.json"
+    return paths.cache_dir / "undo-stack.json"
+
+
+def _load_undo_stack(paths: WorkspacePaths) -> list[str]:
+    stack_path = undo_journal_path(paths)
+    if stack_path.is_file():
+        try:
+            raw = json.loads(stack_path.read_text(encoding="utf-8"))
+            if isinstance(raw, list):
+                return [str(item) for item in raw]
+            if isinstance(raw, dict) and "previous" in raw:
+                return [str(raw["previous"])]
+        except Exception:
+            return []
+    legacy = paths.cache_dir / "undo.json"
+    if legacy.is_file():
+        try:
+            raw = json.loads(legacy.read_text(encoding="utf-8"))
+            if isinstance(raw, dict) and "previous" in raw:
+                return [str(raw["previous"])]
+        except Exception:
+            return []
+    return []
 
 
 def write_undo_journal(paths: WorkspacePaths, manifest: Manifest) -> None:
-    """Snapshot the pre-mutation manifest text for `huginn undo`."""
+    """Push the pre-mutation manifest text onto the bounded undo stack."""
     try:
         if not manifest.path.is_file():
             return
@@ -87,19 +113,21 @@ def write_undo_journal(paths: WorkspacePaths, manifest: Manifest) -> None:
         if previous == manifest.render():
             return
         paths.cache_dir.mkdir(parents=True, exist_ok=True)
-        undo_journal_path(paths).write_text(
-            json.dumps({"previous": previous}), encoding="utf-8"
-        )
+        stack = _load_undo_stack(paths)
+        stack.append(previous)
+        if len(stack) > MAX_UNDO_DEPTH:
+            stack = stack[-MAX_UNDO_DEPTH:]
+        undo_journal_path(paths).write_text(json.dumps(stack), encoding="utf-8")
     except Exception:
         pass  # journaling must never block the mutation itself
 
 
 def apply_undo(paths: WorkspacePaths) -> bool:
-    """Restore the journaled manifest text atomically. False if none."""
-    journal = undo_journal_path(paths)
-    if not journal.is_file():
+    """Pop the latest journaled manifest snapshot atomically and refresh index."""
+    stack = _load_undo_stack(paths)
+    if not stack:
         return False
-    previous = str(json.loads(journal.read_text(encoding="utf-8"))["previous"])
+    previous = stack.pop()
     target = paths.manifest_path
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(
@@ -115,7 +143,26 @@ def apply_undo(paths: WorkspacePaths) -> bool:
         except OSError:
             pass
         raise
-    journal.unlink(missing_ok=True)
+    journal = undo_journal_path(paths)
+    if stack:
+        journal.write_text(json.dumps(stack), encoding="utf-8")
+    else:
+        journal.unlink(missing_ok=True)
+    (paths.cache_dir / "undo.json").unlink(missing_ok=True)
+    try:
+        from huginn.core.manifest import Manifest
+
+        data = Manifest.load(paths.manifest_path).to_data()
+        profile, matched_alias = cached_profile(paths)
+        if matched_alias is None and profile is not None:
+            matched_alias = match_device(profile, data.devices)
+        if paths.db_path.is_file():
+            refresh_tasks_only(
+                paths, data, profile=profile,
+                matched_alias=matched_alias, devices=data.devices,
+            )
+    except Exception:
+        pass  # index refresh is best-effort; manifest restore already succeeded
     return True
 
 
