@@ -76,7 +76,7 @@ Global flags (before the subcommand): `--repo <path>`, `--device <alias>`, `--js
 | Data | `share`, `export [--format json\|csv\|md]`, `import <file>`, `backup`, `restore` |
 | Config | `config list\|get\|set\|alias`, `merge-driver [--install]`, `doctor [--fix]`, optional `gh sync` |
 
-Short forms: `hug` binary, `st`/`ls`/`new`/`fin`/`did` aliases, numeric refs (`done 1`). Run `huginn <command> --help` for any command's arguments.
+Short forms: `hug` binary, `st`/`ls`/`new`/`fin`/`did` aliases, numeric refs (`done 1`). Run `huginn <command> --help` for any command's arguments. Full reference: **[COMMANDS.md](COMMANDS.md)**.
 
 ## How it works
 

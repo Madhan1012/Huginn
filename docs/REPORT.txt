@@ -1318,3 +1318,18 @@ Cleanup:
 
 Verification: pytest 130 passed, ruff clean, mypy clean (96 files);
 git diff for this commit is comments/docstrings only.
+
+================================================================================
+Commit: docs: add COMMANDS.md reference
+--------------------------------------------------------------------------------
+- COMMANDS.md (new): complete command reference generated from the live
+  CLI (Typer introspection, not memory) - global options, every command
+  grouped (everyday tasks, notes/scratch, studio/TUI, handoff/sync/hooks,
+  collaboration, lifecycle incl. `run` and task `--cmd`, data/config/
+  maintenance incl. merge-driver and the optional gh bridge), built-in
+  aliases, and the device-predicate grammar. Includes the
+  global-vs-add `--device` distinction and short numeric task refs.
+- README.md: one-line pointer to COMMANDS.md under Usage.
+
+Verification: every command in COMMANDS.md cross-checked against
+`huginn --help`; docs only, suite unaffected (130 passed).
